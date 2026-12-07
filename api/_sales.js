@@ -14,6 +14,7 @@ import { json, guard, isAdmin, repFromReq, sameOrigin, blobReady, loadCatalogFas
 import { getState, setState, saveOrder, writeTrack, trackFromOrder } from "./_orders.js";
 import { hashPin, checkPin, normPhone, pinVer } from "./_drivers.js";
 import { cleanDoc, issueProforma, loadCfg } from "./_proforma.js";
+import { invoiceFromOffer, issueInvoice } from "./_invoice.js";
 
 export { checkPin };
 export const loadReps = async () => (await getState("reps")) || [];
@@ -153,7 +154,7 @@ export async function salesPOST(req) {
   const { r, err } = await repGuard(req); if (err) return err;
   const D = await loadDoc(r.id), now = new Date().toISOString();
   const client = (id) => D.cl.find((c) => c.id === id);
-  const need = { delclient: "remove", deloffer: "remove", checkin: "checkin", checkout: "checkin", offer: "offers", offerstatus: "offers", proforma: "proforma", order: "orders" }[b.do];
+  const need = { delclient: "remove", deloffer: "remove", checkin: "checkin", checkout: "checkin", offer: "offers", offerstatus: "offers", proforma: "proforma", invoice: "proforma", order: "orders" }[b.do];
   if (need && !can(r, need)) return json({ error: "not_allowed", feature: need }, 403);
 
   switch (b.do) {
@@ -211,6 +212,8 @@ export async function salesPOST(req) {
       // A proforma made before a price change no longer matches: the next one gets a new number.
       p.pfd = old && old.pfd && priceKey(old) === k ? old.pfd : null;
       if (!p.pfd) p.pf = "";
+      p.invd = old && old.invd && priceKey(old) === k ? old.invd : null; // same for an invoice
+      if (!p.invd) p.inv = "";
       if (can(r, "limit") && p.extra > (r.mx || 0) + 0.05) {
         p.ap = old && old.ap === "ok" && old.apk === k ? "ok" : "wait"; p.apk = k;
         if (p.ap === "wait") p.apAt = now;
@@ -256,6 +259,21 @@ export async function salesPOST(req) {
       o.pf = pf.no; o.pfd = pf; o.up = now; if (o.st === "open") o.st = "sent";
       await saveDoc(r.id, D);
       return json({ ok: true, proforma: pf, doc: D });
+    }
+    // The stamped Oxinab invoice from an offer, numbered automatically: { do: "invoice", id }
+    // The client gets a customer ID the first time (a running number from 1001), kept on the client.
+    case "invoice": {
+      const o = D.of.find((x) => x.id === b.id); if (!o) return json({ error: "not_found" }, 404);
+      if (blocked(o)) return json({ error: "needs_approval" }, 409);
+      const c = client(o.cl) || {};
+      if (c.id && !c.cid) {
+        try { const n = Math.max(1000, Number(await getState("custno")) || 1000) + 1; await setState("custno", n); c.cid = String(n); } catch (e) { console.error("sales.cid_failed", e && e.message); }
+      }
+      const inv = await issueInvoice(invoiceFromOffer(o, c, c.cid), 0);
+      inv.rep = { id: r.id, n: r.n };
+      o.inv = inv.no; o.invd = inv; o.up = now;
+      await saveDoc(r.id, D);
+      return json({ ok: true, invoice: inv, doc: D });
     }
     // Place an order for the client from an offer: { do: "order", id, note }
     case "order": {
