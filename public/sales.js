@@ -405,13 +405,14 @@ function openOffer(id) {
     const c = client(o.cl) || { n: "Client removed" }, tb = o.lines.reduce((a, l) => a + l.q * l.p, 0), blocked = o.ap === "wait" || o.ap === "no";
     s.title("Offer · " + c.n);
     s.body.innerHTML = `<div class="card"><div class="row"><b style="flex:1"><a href="#" data-open="${c.id}">${esc(c.n)}</a></b><span class="pill ${o.st === "won" ? "ok" : o.st === "lost" ? "bad" : ""}">${OST[o.st]}</span></div>
-<p class="mu sm" style="margin:2px 0 0">Made ${dshort(o.at)}${o.up !== o.at ? ` · changed ${dshort(o.up)}` : ""} · valid ${o.valid} days${o.pf ? ` · proforma ${esc(o.pf)}` : ""}${o.ord ? ` · order #${esc(o.ord)}` : ""}</p>
+<p class="mu sm" style="margin:2px 0 0">Made ${dshort(o.at)}${o.up !== o.at ? ` · changed ${dshort(o.up)}` : ""} · valid ${o.valid} days${o.pf ? ` · proforma ${esc(o.pf)}` : ""}${o.inv ? ` · invoice ${esc(o.inv)}` : ""}${o.ord ? ` · order #${esc(o.ord)}` : ""}</p>
 ${o.ap === "wait" ? `<div class="warnbox">⏳ ${o.extra}% below standard prices (your limit ${ME.mx || 0}%). Waiting for approval in the Command Center before a proforma or an order.</div>` : o.ap === "no" ? `<div class="badbox">✕ The discount was not approved. Edit the prices and save to ask again.</div>` : o.ap === "ok" ? `<div class="okbox">✓ Discount approved.</div>` : ""}
 ${o.lines.map((l) => `<div class="ln"><div class="nm">${esc(l.n)}<small>${esc(l.id || "custom")} · ${l.q} × ${usd(l.p)}${lineDisc(l, l.lp) ? ` (${lineDisc(l, l.lp)}% off ${usd(l.lp)})` : ""}${freeOf(l) ? ` · <b>+${freeOf(l)} free</b>` : ""}</small></div><div class="r num"><b>${usd(l.q * l.p)}</b></div></div>`).join("")}
 <div class="tots num"><div><span>Subtotal</span><b>${usd(tb)}</b></div>${o.disc ? `<div><span>Discount</span><b>−${usd(o.disc)}</b></div>` : ""}${o.ship ? `<div><span>Delivery</span><b>${usd(o.ship)}</b></div>` : ""}${o.vat ? `<div><span>VAT ${o.vat}%</span><b>${usd((tb - o.disc + o.ship) * o.vat / 100)}</b></div>` : ""}<div class="g"><span>Total</span><b>${usd(offerTotal(o))}</b></div></div>
 ${o.note ? `<p class="sm" style="margin:8px 0 0">📝 ${esc(o.note)}</p>` : ""}</div>
 <div class="card">
 ${can("proforma") ? `<button class="big go" data-pdf${blocked ? " disabled" : ""}>🧾 ${o.pfd ? "Open proforma " + esc(o.pf) : "Create proforma PDF"}</button>${o.pfd && !o.ord ? `<button class="big lite" data-pdfnew${blocked ? " disabled" : ""}>New proforma number with these prices</button>` : ""}` : ""}
+${can("proforma") ? `<button class="big go" data-inv${blocked ? " disabled" : ""}>🧾 ${o.invd ? "Open invoice " + esc(o.inv) : "Create stamped invoice"}</button>` : ""}
 ${can("orders") && !o.ord ? `<button class="big ok" data-order${blocked ? " disabled" : ""}>🛒 Place the order</button>` : ""}
 ${o.ord ? `<div class="okbox">✓ Ordered as #${esc(o.ord)}. It is in the Command Center with the other orders.</div>` : ""}
 <button class="big lite" data-wa>💬 Send the offer on WhatsApp</button>
@@ -423,6 +424,13 @@ ${o.ord ? `<div class="okbox">✓ Ordered as #${esc(o.ord)}. It is in the Comman
     const mkPf = async (b) => { b.disabled = true; b.textContent = "Creating the proforma…"; try { const r = await post({ do: "proforma", id: o.id }); setDoc(r.doc); s.draw(); showPdf(r.proforma, c); } catch (e) { fail(e, "Could not create the proforma. Try again."); s.draw(); } };
     on("[data-pdf]", (e) => { if (o.pfd) showPdf(o.pfd, c); else mkPf(e.target); });
     on("[data-pdfnew]", (e) => { if (confirm("Make a new proforma with a new number? The old one stays valid for the client.")) mkPf(e.target); });
+    on("[data-inv]", async (e) => {
+      if (o.invd) return showInvoice(o.invd, c);
+      if (!confirm(`Issue an invoice of ${usd(offerTotal(o))} for ${c.n}? It gets the next invoice number.`)) return;
+      e.target.disabled = true; e.target.textContent = "Creating the invoice…";
+      try { const r = await post({ do: "invoice", id: o.id }); setDoc(r.doc); s.draw(); showInvoice(r.invoice, c); }
+      catch (err) { fail(err, "Could not create the invoice. Try again."); s.draw(); }
+    });
     on("[data-order]", async (e) => {
       if (!confirm(`Place an order of ${usd(offerTotal(o))} for ${c.n}? It goes to the Command Center to be confirmed and delivered.`)) return;
       e.target.disabled = true; e.target.textContent = "Placing the order…";
@@ -448,6 +456,22 @@ function showPdf(d, c) {
     s.body.querySelector("[data-act]").innerHTML = `${share ? `<button class="big go" data-share>📤 Share the PDF (WhatsApp…)</button>` : ""}<a class="big" href="${url}" download="${esc(name)}">⬇ Download PDF</a>${c && c.tel ? `<a class="big lite" target="_blank" rel="noopener" href="https://wa.me/${esc(intl(c.tel))}?text=${encodeURIComponent(msg)}">💬 Open WhatsApp chat with ${esc(c.n)}</a>` : ""}`;
     s.body.querySelector("[data-hint]").textContent = share ? "Share sends the PDF straight to WhatsApp or another app." : "Download the PDF, then attach it in the WhatsApp chat.";
     const sh = s.body.querySelector("[data-share]"); if (sh) sh.onclick = async () => { try { await navigator.share({ files: [file], title: `Proforma ${d.no}`, text: msg }); } catch (e) {} };
+  });
+}
+
+// The stamped Oxinab invoice (drawn by invoice.js, the same as in the Command Center).
+function showInvoice(d, c) {
+  sheet("Invoice " + d.no, async (s) => {
+    if (s.done) return; s.done = true;
+    s.body.innerHTML = `<div class="card"><div class="pfprev" data-prev><p class="mu">Making the PDF…</p></div><div data-act></div><p class="mu sm" data-hint style="margin:8px 0 0"></p></div>`;
+    let out; try { out = await ivPdf(d); } catch (e) { s.body.querySelector("[data-prev]").innerHTML = '<p class="err">Could not make the PDF. Check your connection and try again.</p>'; return; }
+    s.body.querySelector("[data-prev]").innerHTML = out.shots.map((u, i) => `<img src="${u}" alt="Page ${i + 1}">`).join("");
+    const name = `Oxinab-invoice-${d.no}.pdf`, file = new File([out.blob], name, { type: "application/pdf" }), url = URL.createObjectURL(out.blob);
+    const msg = `Hello${c && c.n ? " " + c.n : ""}, please find attached Oxinab invoice ${d.no}. Total: $${ivNum(ivSums(d).total)}. Thank you for your business! ${ME.n}, Oxinab`;
+    const share = navigator.canShare && navigator.canShare({ files: [file] });
+    s.body.querySelector("[data-act]").innerHTML = `${share ? `<button class="big go" data-share>📤 Share the PDF (WhatsApp…)</button>` : ""}<a class="big" href="${url}" download="${esc(name)}">⬇ Download PDF</a><a class="big lite" href="${url}" target="_blank" rel="noopener">🖨 Open to print</a>${c && c.tel ? `<a class="big lite" target="_blank" rel="noopener" href="https://wa.me/${esc(intl(c.tel))}?text=${encodeURIComponent(msg)}">💬 Open WhatsApp chat with ${esc(c.n)}</a>` : ""}`;
+    s.body.querySelector("[data-hint]").textContent = share ? "Share sends the PDF straight to WhatsApp or another app." : "Download the PDF, then attach it in the WhatsApp chat.";
+    const sh = s.body.querySelector("[data-share]"); if (sh) sh.onclick = async () => { try { await navigator.share({ files: [file], title: `Invoice ${d.no}`, text: msg }); } catch (e) {} };
   });
 }
 

@@ -10,10 +10,10 @@ const ivBlank = () => ({ text: "", no: "", cid: "", date: ivToday(), due: ivToda
 let IVD = (() => { try { return { ...ivBlank(), ...JSON.parse(localStorage.getItem(IVKEY) || "{}") }; } catch (e) { return ivBlank(); } })();
 const ivSave = () => { try { localStorage.setItem(IVKEY, JSON.stringify(IVD)); } catch (e) {} };
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
-const ivLine = (l) => r2((Number(l.q) || 0) * (Number(l.p) || 0) * (1 - (Number(l.dc) || 0) / 100));
+const ivLine = (l) => r2((Number(l.q) || 0) * (l.np != null ? Number(l.np) || 0 : (Number(l.p) || 0) * (1 - (Number(l.dc) || 0) / 100)));
 function ivSums(d) {
-  const sub = r2(d.lines.reduce((s, l) => s + ivLine(l), 0)), tva = r2(sub * (Number(d.tva) || 0) / 100), ship = r2(d.ship);
-  return { sub, tva, ship, total: r2(sub + tva + ship) };
+  const sub = r2(d.lines.reduce((s, l) => s + ivLine(l), 0)), disc = Math.min(r2(d.disc), sub), tva = r2((sub - disc) * (Number(d.tva) || 0) / 100), ship = r2(d.ship);
+  return { sub, disc, tva, ship, total: r2(sub - disc + tva + ship) };
 }
 const ivNum = (v) => Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ivDate = (s) => (s || "").split("-").reverse().join("-"); // 2026-12-04 → 04-12-2026
@@ -192,7 +192,7 @@ function ivListDraw() {
 }
 document.addEventListener("click", (e) => {
   const k = e.target.closest("[data-ivk]"); if (k) { ivShow(INV.docs[+k.dataset.ivk]); return; }
-  const o = e.target.closest("[data-inv]"); if (o) {
+  const o = typeof ORD !== "undefined" && ORD && e.target.closest("[data-inv]"); if (o) {
     const ord = ORD.find((x) => x.id === o.dataset.inv); if (!ord) return;
     const f = ivFromOrder(ord);
     IVD = { ...ivBlank(), notes: IVD.notes, order: ord.id, text: `Order #${ord.id}`, lines: f.lines, client: { ...ivBlank().client, ...f.client } }; ivSave();
@@ -208,7 +208,7 @@ function ivPages(d) {
   const thead = `<thead><tr><th>Code</th><th>DESCRIPTION</th><th>Quantity</th><th>price</th><th>discount</th><th>Total</th></tr></thead>`;
   const head = `<div class="ivtop"><div><img class="ivlogo" src="/invoice-logo.jpg" alt=""><p class="ivfrom"><b>Beirut - Lebanon</b><br><b>WA : +961 76 878 113</b><br><b>Email :</b> sales@oxinab.me</p></div>
 <div class="ivr"><h1>INVOICE</h1><table class="ivmeta"><tr><td>Date</td><td class="bx">${ivDate(d.date)}</td></tr><tr><td>Invoice #</td><td class="bx">${esc(d.no)}</td></tr><tr><td>Customer ID</td><td class="bx">${esc(d.cid) || "&nbsp;"}</td></tr><tr><td>Due date</td><td class="bx">${ivDate(d.due)}</td></tr></table></div></div>
-<div class="ivbill"><div class="bar">BILL TO</div><p>${[d.client.name, d.client.addr, d.client.phone].filter(Boolean).map(esc).join("<br>") || "&nbsp;"}</p></div>`;
+<div class="ivbill"><div class="ivbar">BILL TO</div><p>${[d.client.name, d.client.addr, d.client.phone].filter(Boolean).map(esc).join("<br>") || "&nbsp;"}</p></div>`;
   const page = (first) => {
     const p = document.createElement("section"); p.className = "ivp";
     p.innerHTML = `<div class="ivin">${first ? head : `<div class="ivcont"><img src="/invoice-logo.jpg" alt=""><b>INVOICE # ${esc(d.no)} <span style="color:#111;font-weight:400;font-size:13px">continued</span></b></div>`}<table class="ivt">${cols}${thead}<tbody></tbody></table><div class="ivend"></div></div><span class="ivpg"></span>`;
@@ -226,8 +226,8 @@ function ivPages(d) {
   });
   const notes = String(d.notes || "").split("\n").map((x) => x.trim()).filter(Boolean);
   const end = `<div class="ivsub"><div class="lab">Subtotal</div><div class="box">${money(s.sub)}</div></div>
-<div class="ivmid"><div class="ivc"><div class="bar">OTHER COMMENTS</div><ul>${notes.map((x) => `<li>${esc(x)}</li>`).join("") || "<li>&nbsp;</li>"}</ul></div>
-<div class="ivtot"><div><div class="lab">TVA${d.tva ? " " + d.tva + "%" : ""}</div><div class="box">${s.tva ? money(s.tva) : ""}</div></div><div class="gap"></div>
+<div class="ivmid"><div class="ivc"><div class="ivbar">OTHER COMMENTS</div><ul>${notes.map((x) => `<li>${esc(x)}</li>`).join("") || "<li>&nbsp;</li>"}</ul></div>
+<div class="ivtot">${s.disc ? `<div><div class="lab">Discount</div><div class="box"><div class="mo"><span>-$</span><span>${ivNum(s.disc)}</span></div></div></div><div class="gap"></div>` : ""}<div><div class="lab">TVA${d.tva ? " " + d.tva + "%" : ""}</div><div class="box">${s.tva ? money(s.tva) : ""}</div></div><div class="gap"></div>
 <div><div class="lab">Delivery</div><div class="box">${money(s.ship || null)}</div></div><div class="tt"><div class="lab">TOTAL</div><div class="box">${money(s.total)}</div></div></div></div>
 <div class="ivbank"><div><h3>BLOM BANK s.a.l.</h3><p><b>Client Name:</b> Oxinab est.</p><p><b>Account Details:</b></p><p><b>LBP Account</b></p><p>Account Number: 01-353-2482143-1</p><p><b>IBAN: LB76 0014 0000 4701 3532 4821 4311</b></p><p><b>USD Account</b></p><p>Account Number: 02-353-2482143-0</p><p><b>IBAN: LB14 0014 0000 4702 3532 4821 4310</b></p><p><b>Bank BIC / SWIFT Code:</b> BLOMLBBX</p></div>
 <img class="ivstamp" src="/invoice-stamp.png" alt=""></div>
