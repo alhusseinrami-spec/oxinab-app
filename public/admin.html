@@ -149,6 +149,7 @@ fieldset.pfs{border:1px solid var(--bd);border-radius:12px;padding:10px 12px 12p
   <nav class="tabs" role="tablist">
     <button role="tab" data-t="products" aria-selected="true">Products</button>
     <button role="tab" data-t="orders" aria-selected="false">Orders <span class="badge" id="obadge" hidden></span></button>
+    <button role="tab" data-t="invoice" aria-selected="false">Invoice</button>
     <button role="tab" data-t="banners" aria-selected="false">Slides</button>
     <button role="tab" data-t="deals" aria-selected="false">Deals</button>
     <button role="tab" data-t="competitors" aria-selected="false">Competitor prices</button>
@@ -162,6 +163,7 @@ fieldset.pfs{border:1px solid var(--bd);border-radius:12px;padding:10px 12px 12p
   <div id="warn"></div>
   <section id="t-products"></section>
   <section id="t-orders" hidden></section>
+  <section id="t-invoice" hidden></section>
   <section id="t-banners" hidden></section>
   <section id="t-deals" hidden></section>
   <section id="t-competitors" hidden></section>
@@ -173,6 +175,7 @@ fieldset.pfs{border:1px solid var(--bd);border-radius:12px;padding:10px 12px 12p
 </div>
 <script src="/admin.js" defer></script>
 <script src="/proforma.js" defer></script>
+<script src="/invoice.js" defer></script>
 <script src="/bulk.js" defer></script>
 <script src="/compare-admin.js" defer></script>
 <script src="/sales-admin.js" defer></script>

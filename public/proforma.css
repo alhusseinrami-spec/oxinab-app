@@ -20,3 +20,41 @@
 .pfp .fine{margin:12px 0 0;font-size:10.5px;color:#56658a}
 .pfp .sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}.pfp .sign div{border-top:1px solid #9aa8c2;padding-top:6px;font-size:10.5px;color:#56658a}
 .pfo{display:flex;justify-content:space-between;align-items:center;padding:12px 48px 18px;margin-top:10px;font-size:10px;color:#56658a;border-top:1px solid #dbe3f0;background:linear-gradient(90deg,#001765 0 30%,#008dd5 30% 60%,#00b7f0 60%) top/100% 4px no-repeat}
+/* Oxinab invoice (Invoice tab): same layout as the paper invoice, drawn off screen and photographed into an A4 PDF */
+.ivp{width:794px;height:1123px;background:#fff;color:#111;display:flex;flex-direction:column;overflow:hidden;position:relative;font:400 13px/1.35 Calibri,Carlito,"Segoe UI",Arial,sans-serif;margin-bottom:20px}
+.ivp .ivin{flex:1;min-height:0;overflow:hidden;padding:64px 30px 0}
+.ivp p{margin:0}
+.ivp .ivtop{display:flex;justify-content:space-between;align-items:flex-start}
+.ivp .ivlogo{width:270px;display:block;margin:2px 0 12px -2px}
+.ivp .ivfrom{font-size:13.5px;line-height:1.55}.ivp .ivfrom b{font-weight:700}
+.ivp .ivr{text-align:right;padding-top:10px}
+.ivp .ivr h1{margin:0 0 18px;font:700 38px/1 Calibri,Carlito,Arial,sans-serif;color:#e8392e;letter-spacing:.01em}
+.ivp .ivmeta{border-collapse:collapse;margin-left:auto}.ivp .ivmeta td{padding:0;font-size:13px;line-height:16px;border:0}
+.ivp .ivmeta td:first-child{text-align:right;padding-right:66px;text-transform:uppercase}
+.ivp .ivmeta td.bx{width:94px;text-align:center;border:1.5px solid #a9a9a9;border-bottom-width:0}.ivp .ivmeta tr:last-child td.bx{border-bottom-width:1.5px}
+.ivp .ivbill{margin-top:26px;width:248px}.ivp .bar{background:#3b4b85;color:#fff;font-weight:700;font-size:13.5px;padding:1px 3px;letter-spacing:.02em}
+.ivp .ivbill p{padding:1px 2px 0;font-size:13.5px;line-height:1.6;font-weight:600}
+.ivp table.ivt{width:734px;border-collapse:collapse;margin-top:22px;table-layout:fixed;border:1.5px solid #222}
+.ivp .ivt th{text-transform:none;letter-spacing:0;white-space:nowrap;background:#3b4b85;color:#fff;font-weight:700;font-size:13.5px;padding:2px 3px;border:0;text-align:center;line-height:17px}.ivp .ivt th:first-child{text-align:left}
+.ivp .ivt td{padding:0 3px;font-size:13px;line-height:16.5px;border:0;border-left:1px solid #222;vertical-align:top}.ivp .ivt td:first-child{border-left:0;text-align:center}
+.ivp .ivt tbody tr:nth-child(even) td{background:#f0f0f0}
+.ivp .ivt .c{text-align:center;white-space:nowrap}.ivp .ivt td.m{border-left:1px solid #222}
+.ivp .mo{display:flex;justify-content:space-between;white-space:nowrap;padding:0 4px 0 2px}
+.ivp .ivsub{display:flex;justify-content:flex-end;margin-top:-1.5px}
+.ivp .lab{width:184px;font-size:13.5px;padding:3px 3px 0}
+.ivp .box{width:98px;box-sizing:border-box;border:1.5px solid #222;height:22px;padding-top:2px}
+.ivp .ivmid{display:flex;justify-content:space-between;margin-top:26px}
+.ivp .ivc{width:482px;border:1px solid #888;border-top:0;align-self:flex-start}.ivp .ivc .bar{padding:1px 22px;font-size:13.5px}
+.ivp .ivc ul{list-style:none;margin:0;padding:2px 8px 3px 14px}.ivp .ivc li{margin:0;font-size:11px;font-weight:700;line-height:1.5;padding:1px 0;text-indent:-6px}.ivp .ivc li:before{content:"- ";font-weight:400;font-size:9px}
+.ivp .ivtot{width:282px}.ivp .ivtot>div{display:flex;justify-content:flex-end;align-items:flex-end}
+.ivp .ivtot .gap{height:14px}
+.ivp .ivtot .tt .lab{font-weight:700;font-size:14.5px;border-top:3px double #222}.ivp .ivtot .tt .box{background:#d9dcf0;font-weight:700;height:24px}
+.ivp .ivbank{display:flex;justify-content:space-between;align-items:flex-start;margin-top:36px;font:400 11px/1.38 Arial,Helvetica,sans-serif}
+.ivp .ivbank h3{margin:0 0 4px;font:700 14.5px Arial,Helvetica,sans-serif}.ivp .ivbank p{padding:2px 0}.ivp .ivbank b{font-weight:700}
+.ivp .ivstamp{width:150px;margin:44px 114px 0 0;transform:translateZ(0)}
+.ivp .ivthanks{text-align:center;margin-top:30px}.ivp .ivthanks i{display:block;font:italic 600 17px Calibri,Carlito,Arial,sans-serif;letter-spacing:.05em}.ivp .ivthanks span{display:block;font-size:12.5px;margin-top:4px;letter-spacing:.03em}
+.ivp .ivcont{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #3b4b85;padding-bottom:8px}.ivp .ivcont img{width:150px}.ivp .ivcont b{color:#e8392e;font-size:16px}
+.ivp .ivpg{position:absolute;bottom:16px;right:30px;font-size:10px;color:#888}
+/* Invoice tab */
+.ivrows td,.ivrows th{padding:5px 6px}.ivrows input{padding:6px 8px}
+.ivmiss{background:#fff4e5}

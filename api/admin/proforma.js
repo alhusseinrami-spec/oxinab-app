@@ -1,14 +1,18 @@
 import { json, guard } from "../_lib.js";
 import { cleanDoc, loadCfg, saveCfg, loadProformas, issueProforma } from "../_proforma.js";
 import { salesGET, salesPOST } from "../_sales.js";
+import { cleanInvoice, loadInvoices, nextInvoiceNo, issueInvoice } from "../_invoice.js";
 
 /* Proformas (quotes) sent to clients; the details are in _proforma.js.
-   This route also serves the sales app (/api/sales is sent here with ?do=sales), since the free plan allows 12 routes. */
+   This route also serves the sales app (/api/sales is sent here with ?do=sales), since the free plan allows 12 routes.
+   Invoices (the Invoice tab) use it too, with ?do=invoice. */
 const isSales = (req) => new URL(req.url).searchParams.get("do") === "sales";
+const isInvoice = (req) => new URL(req.url).searchParams.get("do") === "invoice";
 
 export async function GET(req) {
   if (isSales(req)) return salesGET(req);
   const g = guard(req); if (g) return g;
+  if (isInvoice(req)) { const [next, docs] = await Promise.all([nextInvoiceNo(), loadInvoices()]); return json({ next, docs }); }
   const [cfg, docs] = await Promise.all([loadCfg(), loadProformas()]);
   return json({ cfg, docs });
 }
@@ -23,6 +27,11 @@ export async function POST(req) {
   if (isSales(req)) return salesPOST(req);
   const g = guard(req); if (g) return g;
   let b = {}; try { b = await req.json(); } catch {}
+  if (isInvoice(req)) {
+    let inv;
+    try { inv = cleanInvoice(b.doc); } catch (e) { return json({ error: "invalid", detail: e.message }, 400); }
+    return json({ ok: true, doc: await issueInvoice(inv, b.no) });
+  }
   let doc;
   try { doc = cleanDoc(b.doc); } catch (e) { return json({ error: "invalid", detail: e.message }, 400); }
   return json({ ok: true, doc: await issueProforma(doc) });
