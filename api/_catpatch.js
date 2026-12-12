@@ -10,7 +10,7 @@
 // A category can have subcategories (sub); a product added with add.sub goes in the subcategory of that name.
 // remove deletes the listed products from the catalogue once (when pv goes past remove.v), and takes them out of deals.
 const PATCH = {
-v: 13,
+v: 14,
 cats: [
   {"n": "Tynor", "a": "تاينور", "c": "#00599c", "e": "🦵", "sub": [
     {"n": "Cervical aids", "a": "دعامات الرقبة"},
@@ -20,6 +20,7 @@ cats: [
     {"n": "Silicone & foot care", "a": "السيليكون والعناية بالقدم"},
     {"n": "Fracture aids", "a": "مستلزمات الكسور"},
     {"n": "Finger splints", "a": "جبائر الأصابع"},
+    {"n": "Hot & cold therapy", "a": "العلاج بالحرارة والبرودة"},
   ]},
 ],
 // Placeholder stock until the real stock is uploaded: once (when pv goes past 2), every product with no stock
@@ -212,6 +213,11 @@ items: [
   {"id": "F-04", "p": 8, "im": "/img/tn-f04.jpg", "add": {"n": "Tynor Frog splint", "a": "جبيرة الضفدع للإصبع Tynor", "cat": "Tynor", "sub": "Finger splints", "d": "Lightweight, padded aluminium splint for finger support and immobilisation. Sizes: S, M, L.", "ad": "جبيرة ألمنيوم خفيفة ومبطنة لدعم الإصبع وتثبيته. المقاسات: S, M, L."}, "src": "Tynor PDF catalogue (Orthopharma, Oct 2026)"},
   {"id": "F-05", "p": 8, "im": "/img/tn-f05.jpg", "add": {"n": "Tynor Mallet finger splint", "a": "جبيرة الإصبع المطرقي Tynor", "cat": "Tynor", "sub": "Finger splints", "d": "Rigid fingertip support; suitable for use on either hand. Size: Universal.", "ad": "دعامة صلبة لطرف الإصبع تصلح للاستعمال على أي من اليدين. المقاس: موحّد."}, "src": "Tynor PDF catalogue (Orthopharma, Oct 2026)"},
   {"id": "F-06", "p": 15, "im": "/img/tn-f06.jpg", "add": {"n": "Tynor Thumb spica splint", "a": "جبيرة الإبهام Tynor", "cat": "Tynor", "sub": "Finger splints", "d": "Lightweight splint supports and immobilises the thumb with cushioned comfort. Size: Universal.", "ad": "جبيرة خفيفة ومبطنة لدعم الإبهام وتثبيته براحة. المقاس: موحّد."}, "src": "Tynor PDF catalogue (Orthopharma, Oct 2026)"},
+  {"id": "H-11", "p": 14, "im": "/img/tn-h11.jpg", "add": {"n": "Tynor Cool pack", "a": "كمادة باردة Tynor", "cat": "Tynor", "sub": "Hot & cold therapy", "d": "Reusable cold pack for local cooling and comfort. Regular 24 x 9.5 cm, Large 25 x 15 cm. Sizes: Regular, Large.", "ad": "كمادة باردة قابلة لإعادة الاستخدام للتبريد الموضعي والراحة. Regular ‏24 × 9.5 سم، Large ‏25 × 15 سم. المقاسات: Regular, Large."}, "src": "Tynor PDF catalogue (Orthopharma, Oct 2026)"},
+  {"id": "H-12", "p": 16, "im": "/img/tn-h12.jpg", "add": {"n": "Tynor Eye cool pack", "a": "كمادة تبريد للعينين Tynor", "cat": "Tynor", "sub": "Hot & cold therapy", "d": "Contoured cooling pack for the area around the eyes. Adjustable strap, fits about 45-65 cm. Size: Universal.", "ad": "كمادة تبريد محددة الشكل للمنطقة المحيطة بالعينين. حزام قابل للتعديل يناسب نحو 45-65 سم. المقاس: موحّد."}, "src": "Tynor PDF catalogue (Orthopharma, Oct 2026)"},
+  {"id": "I-02", "p": 45, "im": "/img/tn-i02.jpg", "add": {"n": "Tynor Cool pack knee wrap", "a": "رباط الركبة مع كمادة تبريد Tynor", "cat": "Tynor", "sub": "Hot & cold therapy", "d": "Wrap holds a cooling pack around the knee. Size: Universal.", "ad": "رباط لتثبيت كمادة التبريد حول الركبة. المقاس: موحّد."}, "src": "Tynor PDF catalogue (Orthopharma, Oct 2026)"},
+  {"id": "I-44", "p": 18, "im": "/img/tn-i44.jpg", "add": {"n": "Tynor Hot and cold pack", "a": "كمادة ساخنة وباردة Tynor", "cat": "Tynor", "sub": "Hot & cold therapy", "d": "Reusable pack for local heat or cold application according to its instructions. About 25 x 17 cm. Size: Universal.", "ad": "كمادة قابلة لإعادة الاستخدام للتطبيق الساخن أو البارد وفق تعليماتها. نحو 25 × 17 سم. المقاس: موحّد."}, "src": "Tynor PDF catalogue (Orthopharma, Oct 2026)"},
+  {"id": "I-73", "p": 50, "im": "/img/tn-i73.jpg", "add": {"n": "Tynor Heating pad Ortho", "a": "وسادة تدفئة كهربائية Ortho Tynor", "cat": "Tynor", "sub": "Hot & cold therapy", "d": "Heating pad for local warmth and comfort. Extra large, 38 x 25 cm. Sizes: XL.", "ad": "وسادة تدفئة للحرارة الموضعية والراحة. مقاس كبير جداً، 38 × 25 سم. المقاسات: XL."}, "src": "Tynor PDF catalogue (Orthopharma, Oct 2026)"},
 ],
 };
 export default PATCH;
