@@ -10,7 +10,7 @@
 // A category can have subcategories (sub); a product added with add.sub goes in the subcategory of that name.
 // remove deletes the listed products from the catalogue once (when pv goes past remove.v), and takes them out of deals.
 const PATCH = {
-v: 10,
+v: 11,
 cats: [
   {"n": "Tynor", "a": "تاينور", "c": "#00599c", "e": "🦵", "sub": []},
 ],
@@ -18,7 +18,7 @@ cats: [
 // or 0 gets this quantity, so all products can be ordered. A stock upload replaces it as usual.
 fillStock: { v: 3, s: 20 },
 // The old Tynor products (Tynor 2025 price list, Tynor product sheet, Tynor wheelchair): Tynor starts again from the PDF catalogue.
-remove: { v: 10, ids: [
+remove: { v: 11, ids: [
   "B02M", "A13L/UN", "A13L/SPL", "C02SPL", "C01CH", "C06CH", "C06L", "E11S", "E11M", "E11L", "E11XL", "C19UN",
   "D07XL", "D09L", "D09XL", "D13XXL", "D17L/CH", "D17R/CH", "C08M", "C08L", "H23", "I46UN", "K01S", "K01M",
   "K01L", "K01XL", "L52UN", "L20UN", "L07BLK", "L08BLK", "L08GOLD", "L08SILV", "L32UN", "A01", "A03", "A04",
