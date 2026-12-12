@@ -378,7 +378,10 @@ function renderDeals() {
     try {
       const x = await api("/api/admin/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
         title: (d.k === "f" ? "⚡ Flash deal: " : "🎁 Bundle of the week: ") + d.t,
-        body: (d.s ? d.s + " " : "") + `${n} ${n === 1 ? "item" : "items"} for $${d.pr.toFixed(2)}.` + endTxt, url: "/#deals" }) });
+        body: (d.s ? d.s + " " : "") + `${n} ${n === 1 ? "item" : "items"} for $${d.pr.toFixed(2)}.` + endTxt,
+        titleAr: (d.k === "f" ? "⚡ عرض سريع: " : "🎁 باقة الأسبوع: ") + (d.ta || d.t),
+        bodyAr: (d.sa ? d.sa + " " : "") + `⁦${n}⁩ ${n === 1 ? "منتج" : "منتجات"} بسعر ⁦$${d.pr.toFixed(2)}⁩.` + (d.end ? " ينتهي " + new Date(d.end).toLocaleString("ar-LB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "." : ""),
+        url: "/#deals" }) });
       msg.textContent = `Sent to ${x.sent} ${x.sent === 1 ? "phone" : "phones"}.` + (x.failed ? ` ${x.failed} could not be reached.` : "");
     } catch (err) { if (err.status !== 401) msg.textContent = "Could not send. Try again in a minute."; }
     finally { nb.disabled = false; nb.textContent = "📣 Notify customers"; }
@@ -416,10 +419,15 @@ function renderPush() {
   el.innerHTML = setup + `<div class="panel"><h2 style="font-size:18px">Send an offer</h2>
 <p style="margin:0"><b style="font-size:22px;font-variant-numeric:tabular-nums">${n == null ? "—" : n}</b> <span class="mu">${n === 1 ? "phone has" : "phones have"} offers turned on.</span></p>
 <p class="mu sm" style="margin:0">Customers turn offers on with the 🔔 button in the catalogue. On iPhone they first add the app to the home screen.</p>
-<label class="f">Title<input id="ptitle" maxlength="80" placeholder="e.g. 15% off Burnshield kits"></label>
-<label class="f">Message<textarea id="pbody" rows="3" maxlength="240" placeholder="e.g. This week only. Order on WhatsApp."></textarea></label>
-<label class="f">Opens<select id="purl"><option value="/">The catalogue</option>${W.cats.map((c, k) => `<option value="/#c${k}">${esc(c.n)}</option>`).join("")}</select></label>
+<label class="f">Title (English)<input id="ptitle" maxlength="80" placeholder="e.g. 15% off Burnshield kits"></label>
+<label class="f">Message (English)<textarea id="pbody" rows="3" maxlength="240" placeholder="e.g. This week only. Order on WhatsApp."></textarea></label>
+<label class="f">Title (Arabic)<input id="ptitlea" maxlength="80" dir="rtl" placeholder="مثلاً: خصم 15% على علب Burnshield"></label>
+<label class="f">Message (Arabic)<textarea id="pbodya" rows="3" maxlength="240" dir="rtl" placeholder="مثلاً: هذا الأسبوع فقط. اطلب عبر واتساب."></textarea></label>
+<p class="mu sm" style="margin:0">The Arabic text is optional. Phones set to Arabic get the Arabic text and phones set to English get the English text. Phones whose language is not known yet get the English title with both messages.</p>
+<label class="f">Opens<select id="purl"><option value="/">The catalogue</option>${W.cats.map((c, k) => `<option value="/#c${k}">${esc(c.n)}</option>`).join("")}<option value="q">Products matching a search…</option></select></label>
+<label class="f" id="pqw" hidden>Search for<input id="pq" maxlength="40" placeholder="e.g. self-test"></label>
 <div class="preview" aria-hidden="true"><img src="/icons/icon-192.png" alt=""><div><b id="pvt">Oxinab</b><span class="mu sm" id="pvb">Your message appears here.</span></div></div>
+<div class="preview" aria-hidden="true" dir="rtl" id="pva" hidden><img src="/icons/icon-192.png" alt=""><div><b id="pvta">Oxinab</b><span class="mu sm" id="pvba"></span></div></div>
 <p class="err" id="pmsg" role="status"></p>
 <div class="row"><button class="btn pri" id="psend" ${ME.push && n ? "" : "disabled"}>Send to ${n || 0} ${n === 1 ? "phone" : "phones"}</button></div></div>`;
   if (!ME.push) $("mkkeys").onclick = async () => {
@@ -429,15 +437,22 @@ function renderPush() {
       $("mkkeys").hidden = true;
     } catch (e) { $("keys").textContent = "Could not make keys. Try again."; }
   };
-  const pv = () => { $("pvt").textContent = $("ptitle").value || "Oxinab"; $("pvb").textContent = $("pbody").value || "Your message appears here."; };
-  $("ptitle").oninput = $("pbody").oninput = pv;
+  const pv = () => {
+    $("pvt").textContent = $("ptitle").value || "Oxinab"; $("pvb").textContent = $("pbody").value || "Your message appears here.";
+    $("pva").hidden = !($("ptitlea").value || $("pbodya").value); $("pvta").textContent = $("ptitlea").value || "Oxinab"; $("pvba").textContent = $("pbodya").value;
+  };
+  $("ptitle").oninput = $("pbody").oninput = $("ptitlea").oninput = $("pbodya").oninput = pv;
+  $("purl").onchange = () => { $("pqw").hidden = $("purl").value !== "q"; };
   $("psend").onclick = async () => {
-    const b = $("psend"), t = $("ptitle").value.trim(), m = $("pbody").value.trim();
+    const b = $("psend"), t = $("ptitle").value.trim(), m = $("pbody").value.trim(), ta = $("ptitlea").value.trim(), ma = $("pbodya").value.trim();
     if (!t || !m) { $("pmsg").textContent = "Write a title and a message first."; return; }
+    if (!ta !== !ma) { $("pmsg").textContent = "Write both the Arabic title and the Arabic message, or leave both empty."; return; }
+    let url = $("purl").value;
+    if (url === "q") { const q = $("pq").value.trim(); if (!q) { $("pmsg").textContent = "Write what to search for."; return; } url = "/#q:" + encodeURIComponent(q); }
     if (!confirmTwice(b, "Tap again to send now")) return;
     b.disabled = true; $("pmsg").textContent = "Sending…";
     try {
-      const r = await api("/api/admin/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: t, body: m, url: $("purl").value }) });
+      const r = await api("/api/admin/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: t, body: m, titleAr: ta, bodyAr: ma, url }) });
       $("pmsg").textContent = `Sent to ${r.sent} ${r.sent === 1 ? "phone" : "phones"}.` + (r.removed ? ` ${r.removed} phones had turned offers off and were removed.` : "") + (r.failed ? ` ${r.failed} could not be reached.` : "");
       ME.subscribers = r.total - r.removed;
     } catch (e) { if (e.status !== 401) $("pmsg").textContent = "Could not send. Try again in a minute."; }

@@ -79,7 +79,7 @@ function stat(){
  });
  document.title=t(TITLE);updTxt();$('lg').textContent=LANG==='ar'?'EN':'عربي';
 }
-function setLang(){LANG=LANG==='ar'?'en':'ar';try{localStorage.setItem('oxl',LANG)}catch(e){}stat();all()}
+function setLang(){LANG=LANG==='ar'?'en':'ar';try{localStorage.setItem('oxl',LANG)}catch(e){}stat();all();if(pushOK&&PK)navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(s=>{if(s)syncPushLang(s)}).catch(()=>{})}
 function all(){if(!D)return;promo();dealsDraw();chips();draw();drawCart();trkDraw();if(typeof cmpDraw==='function')cmpDraw()}
 
 function load(d){
@@ -239,7 +239,7 @@ async function refresh(){
  if(!D){try{const r=await fetch('/catalog.json');load(await r.json())}catch(e){$('g').innerHTML=emptyBox('📡','Could not load the catalogue','Check your internet connection and try again.',`<button class="eb pri" onclick="refresh()">${t('Try again')}</button><a class="eb" href="https://wa.me/${WA}" target="_blank" rel="noopener">💬 ${t('Ask on WhatsApp')}</a>`)}}
 }
 try{const s=localStorage.getItem('oxd');if(s)load(JSON.parse(s))}catch(e){}
-const hc=()=>{if(location.hash==='#deals'){setTimeout(()=>{const e=$('deals');if(e&&!e.hidden)e.scrollIntoView()},50);return}const m=location.hash.match(/^#c(\d+)$/);if(m){cat=+m[1];if(D){chips();draw()}setTimeout(()=>$('shop').scrollIntoView(),50)}};hc();addEventListener('hashchange',hc);
+const hc=()=>{if(location.hash==='#deals'){setTimeout(()=>{const e=$('deals');if(e&&!e.hidden)e.scrollIntoView()},50);return}const sq=location.hash.match(/^#q:(.+)$/);if(sq){let v='';try{v=decodeURIComponent(sq[1])}catch(e){}if(D)search(v);else{q=v.trim().toLowerCase();$('hq').value=v;cat=-1}setTimeout(()=>$('shop').scrollIntoView(),50);return}const m=location.hash.match(/^#c(\d+)$/);if(m){cat=+m[1];if(D){chips();draw()}setTimeout(()=>$('shop').scrollIntoView(),50)}};hc();addEventListener('hashchange',hc);
 stat();refresh();
 {const h=document.querySelector('header.top'),f=()=>h.classList.toggle('sc',scrollY>8);addEventListener('scroll',f,{passive:true});f()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refresh();flushOrders(3000)}});
@@ -273,8 +273,10 @@ async function ntfState(){
  if(!pushOK)return;
  let key=null;try{key=(await (await fetch('/api/push/key',{cache:'no-store'})).json()).key}catch(e){}
  PK=key;b.hidden=!key;if(!key)return;
- try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();$('ntft').textContent=t(s?'Offers are on':'Get offers on your phone');b.dataset.on=s?'1':''}catch(e){}
+ try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();$('ntft').textContent=t(s?'Offers are on':'Get offers on your phone');b.dataset.on=s?'1':'';if(s)syncPushLang(s)}catch(e){}
 }
+/* Tell the server this phone's language, so offers and announcements arrive in Arabic or English. */
+async function syncPushLang(s){try{if(localStorage.getItem('oxpl')===LANG)return;const r=await fetch('/api/push/subscribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({subscription:s,lang:LANG,sync:true})});if(r.ok)localStorage.setItem('oxpl',LANG)}catch(e){}}
 $('ntf').onclick=async()=>{
  if(!pushOK){if(isIOS)sheet('To get offers on iPhone, first add Oxinab to your home screen, then open it from there.',['To get offers on iPhone, first add Oxinab to your home screen, then open it from there.']);return}
  try{
@@ -285,8 +287,8 @@ $('ntf').onclick=async()=>{
   if(perm!=='granted'){toast(t('Notifications are blocked. Allow them in your phone settings for this site.'));return}
   if(!PK)throw 0;
   const s=cur||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(PK)});
-  const r=await fetch('/api/push/subscribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({subscription:s})});
-  if(!r.ok)throw 0;
+  const r=await fetch('/api/push/subscribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({subscription:s,lang:LANG})});
+  if(!r.ok)throw 0;try{localStorage.setItem('oxpl',LANG)}catch(e){}
   toast(t('You will get Oxinab offers on this phone.'));ntfState();
  }catch(e){toast(t('Could not turn on offers. Please try again.'))}
 };

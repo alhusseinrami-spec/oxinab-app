@@ -28,9 +28,18 @@ export async function POST(req) {
     }
     if (!b.offers) return json({ ok: true, linked });
   }
+  // The phone's language (ar or en), so announcements reach each phone in its own language.
+  const lang = b.lang === "ar" || b.lang === "en" ? b.lang : null;
   const k = key(sub.endpoint);
-  const have = await list({ prefix: k, limit: 1 });
-  if (!have.blobs.length) await put(k + ".json", JSON.stringify(sub), { access: "public", addRandomSuffix: true, contentType: "application/json" });
+  const have = await list({ prefix: k });
+  if (have.blobs.length && lang) {
+    let old = null; try { old = await (await fetch(have.blobs[0].url, { cache: "no-store" })).json(); } catch {}
+    if (old && old.lang === lang) return json({ ok: true });
+    await del(have.blobs.map((x) => x.url));
+  } else if (have.blobs.length) return json({ ok: true });
+  // A language update ({ sync: true }) only changes a phone that already turned offers on; it never signs one up.
+  if (b.sync && !have.blobs.length) return json({ ok: true });
+  await put(k + ".json", JSON.stringify(lang ? { ...sub, lang } : sub), { access: "public", addRandomSuffix: true, contentType: "application/json" });
   return json({ ok: true });
 }
 
