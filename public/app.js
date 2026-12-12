@@ -51,7 +51,7 @@ let opt={};try{const o=JSON.parse(localStorage.getItem('oxof')||'null');const ol
  if(old&&typeof old==='object'&&!Array.isArray(old)){localStorage.removeItem('oxo');opt=o||old}else opt=o||{};if(!opt||typeof opt!=='object'||Array.isArray(opt))opt={}}catch(e){}
 const save=()=>{try{localStorage.setItem('oxc',JSON.stringify(cart));localStorage.setItem('oxof',JSON.stringify(opt))}catch(e){}};
 const out=p=>p.s===0;
-let cart={},cat=-1,q='';
+let cart={},cat=-1,q='',sub=-1,subK=-1;
 const newOID=()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(6));return Array.from(r,x=>c[x%c.length]).join('')};
 let OID=newOID();
 const who=()=>({name:($('u_n').value||'').trim(),phone:($('u_p').value||'').trim(),addr:($('u_a').value||'').trim()});
@@ -68,7 +68,7 @@ function stat(){
  const h=document.documentElement;h.lang=LANG;h.dir=LANG==='ar'?'rtl':'ltr';
  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
  while(n=w.nextNode()){
-  if(n.parentElement.closest('script,style,#cmp,#dlg,#ptrack,#pdots,#trk,#g,#chips,#tabs,#ci,#tt,#cnt,#gi,#cn,#upd,.sheet,.toast'))continue;
+  if(n.parentElement.closest('script,style,#cmp,#dlg,#ptrack,#pdots,#trk,#g,#chips,#tabs,#ci,#tt,#cnt,#gi,#subs,#cn,#upd,.sheet,.toast'))continue;
   if(n._o===undefined)n._o=n.nodeValue;
   const k=n._o.trim();if(!k)continue;
   n.nodeValue=LANG==='ar'&&TR[k]?n._o.replace(k,t(k)):n._o;
@@ -84,7 +84,7 @@ function all(){if(!D)return;promo();dealsDraw();chips();draw();drawCart();trkDra
 
 function load(d){
  D=d;CATS=d.cats;SHOW_PRICES=!!d.set.price;WA=d.set.wa||WA;LOW=d.set.low||0;
- P=d.items.filter(i=>!i.off&&CATS[i.k]).map(i=>({id:i.id,n:i.n,a:i.a,d:i.d,ad:i.ad,pr:Math.round((i.p||0)*(1-(i.dc||0)/100)*100)/100,rp:i.p||0,dc:i.dc||0,ob:i.ob||0,of:i.of||0,xo:i.dc&&i.ob?1:0,s:i.s==null?0:i.s,ci:i.k,im:i.im}));
+ P=d.items.filter(i=>!i.off&&CATS[i.k]).map(i=>({id:i.id,n:i.n,a:i.a,d:i.d,ad:i.ad,pr:Math.round((i.p||0)*(1-(i.dc||0)/100)*100)/100,rp:i.p||0,dc:i.dc||0,ob:i.ob||0,of:i.of||0,xo:i.dc&&i.ob?1:0,s:i.s==null?0:i.s,ci:i.k,sc:i.sc>=0?i.sc:-1,im:i.im}));
  byId={};P.forEach(p=>byId[p.id]=p);DL={};(d.deals||[]).forEach(x=>{if(dealOn(x))DL[x.id]=x});cnt=CATS.map((c,i)=>P.filter(p=>p.ci===i).length);
  const c0=cart;cart={};
  try{const s=Object.keys(c0).length?c0:JSON.parse(localStorage.getItem('oxc')||'{}');for(const k in s){if((isD(k)?DL[k.slice(2)]&&dealOk(DL[k.slice(2)]):byId[k]&&!out(byId[k]))&&s[k]>0)cart[k]=s[k]}}catch(e){}
@@ -108,7 +108,7 @@ const lineProfit=(p,k,o)=>{const n=cart[k]||0,L=o?{pr:o==='f'?p.rp:p.pr,fq:o==='
 function card(p){const c=CATS[p.ci];
 return `<article class="pc" style="--c:${c.c}"><div class="th${p.im?' ph':''}">${p.im?imgTag(p.im,nm(p),'loading="lazy" decoding="async"'):`<span aria-hidden="true">${c.e}</span>`}</div><div class="pb"><span class="rf">${p.id}</span>${stock(p)}${p.ob?`<span class="sb ofr">🎁 ${ofTxt(p)}</span>`:''}${inDeal(p.id)?`<a class="sb dl-t" href="#deals">${t(inDeal(p.id).k==='f'?'⚡ Flash deal':'🎁 In a bundle')}</a>`:''}<div style="flex:1"><h3>${esc(nm(p))}</h3>${ds(p)?`<p class="ds">${esc(ds(p))}</p>`:''}</div><div class="ft">${priceHtml(p)}${cart[p.id]?stepper(p.id):`<button class="ad" onclick="ch('${p.id}',1)" ${out(p)?'disabled':''}>${t('Add')}</button>`}</div></div></article>`}
 function draw(){
- const f=P.filter(p=>(cat<0||p.ci===cat)&&(p.id+' '+p.n+' '+(p.a||'')+' '+(p.d||'')).toLowerCase().includes(q));
+ const f=P.filter(p=>(cat<0||p.ci===cat&&(sub<0||subK!==cat||p.sc===sub))&&(p.id+' '+p.n+' '+(p.a||'')+' '+(p.d||'')).toLowerCase().includes(q));
  $('g').innerHTML=f.length?f.map(card).join(''):emptyBox('🔍','No products found','Try another name or reference number. We can also check availability for you on WhatsApp.',`<a class="eb pri" href="https://wa.me/${WA}?text=${encodeURIComponent((LANG==='ar'?'مرحباً أوكسيناب، هل يتوفر لديكم: ':'Hello Oxinab, do you have: ')+$('hq').value.trim())}" target="_blank" rel="noopener">💬 ${t('Ask on WhatsApp')}</a>${q?`<button class="eb" onclick="search('')">${t('Clear search')}</button>`:''}`);
  $('g').removeAttribute('aria-busy');$('cnt').textContent=f.length+' '+t(f.length===1?'product':'products');
 }
@@ -221,6 +221,13 @@ function ch(id,d){if(isD(id)){const x=DL[id.slice(2)];if(!x)return;let n=Math.ma
 function chips(){
  const ix=CATS.map((c,i)=>i).filter(i=>cnt[i]>0),n=ix.reduce((a,i)=>a+cnt[i],0);
  $('chips').innerHTML=`<button class="chip ${cat<0?'on':''}" data-i="-1">${t('All')}<em>${n}</em></button>`+ix.map(i=>{const c=CATS[i];return `<button class="chip ${cat===i?'on':''}" style="--c:${c.c}" data-i="${i}">${esc(cnm(i))}<em>${cnt[i]}</em></button>`}).join('');
+ // Subcategories of the chosen category (for example inside Tynor), shown under the category buttons.
+ let e=$('subs');if(!e){e=document.createElement('div');e.id='subs';e.className='chips subs';$('chips').after(e)}
+ const c=cat>=0&&CATS[cat],sb=c&&Array.isArray(c.sub)?c.sub.map((x,j)=>({x,j,m:P.filter(p=>p.ci===cat&&p.sc===j).length})).filter(y=>y.m):[];
+ if(subK!==cat){sub=-1;subK=cat}
+ e.hidden=!sb.length;
+ e.innerHTML=sb.length?`<button class="chip ${sub<0?'on':''}" style="--c:${c.c}" data-j="-1">${t('All')}<em>${cnt[cat]}</em></button>`+sb.map(y=>`<button class="chip ${sub===y.j?'on':''}" style="--c:${c.c}" data-j="${y.j}">${esc(LANG==='ar'&&y.x.a?y.x.a:y.x.n)}<em>${y.m}</em></button>`).join(''):'';
+ e.onclick=ev=>{const b=ev.target.closest('.chip');if(!b)return;sub=+b.dataset.j;subK=cat;chips();draw()};
 }
 function updTxt(){if(!D)return;const u=D.set.upd;if(!u)return;let e=$('upd');if(!e){const w=document.querySelector('footer .wrap');if(!w)return;e=document.createElement('p');e.id='upd';e.className='note';w.appendChild(e)}e.textContent=t('Updated')+': '+u.slice(0,16).replace('T',' ')+' UTC'}
 $('tabs').hidden=true;

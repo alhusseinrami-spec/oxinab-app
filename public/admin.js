@@ -205,6 +205,7 @@ function edit(id) {
 <div class="g2">
 <label class="f">Ref<input id="e_id" value="${esc(E.id)}" ${ENEW ? "" : "readonly"} maxlength="24"></label>
 <label class="f">Category<select id="e_k">${W.cats.map((c, k) => `<option value="${k}" ${k === E.k ? "selected" : ""}>${esc(c.n)}</option>`).join("")}</select></label>
+<label class="f" id="e_scw">Subcategory<select id="e_sc"></select></label>
 <label class="f">Name (English)<input id="e_n" value="${esc(E.n)}" maxlength="140"></label>
 <label class="f">Name (Arabic)<input id="e_a" dir="rtl" value="${esc(E.a)}" maxlength="140"></label>
 <label class="f">Description (English)<textarea id="e_d" rows="2" maxlength="400">${esc(E.d)}</textarea></label>
@@ -220,6 +221,9 @@ function edit(id) {
 <div class="row"><button class="btn pri" id="eok">${ENEW ? "Add product" : "Save"}</button><button class="btn" id="ecx">Cancel</button><span class="sp"></span>${ENEW ? "" : '<button class="btn dng" id="edel">Delete product</button>'}</div>
 </div>`;
   document.body.appendChild(m);
+  // Subcategories of the chosen category; the field is hidden when the category has none.
+  const subs = () => { const sb = (W.cats[+$("e_k").value] || {}).sub || []; $("e_scw").hidden = !sb.length; $("e_sc").innerHTML = `<option value="-1">(none)</option>` + sb.map((x, n) => `<option value="${n}" ${n === E.sc ? "selected" : ""}>${esc(x.n)}</option>`).join(""); };
+  subs(); $("e_k").onchange = () => { E.sc = -1; subs(); };
   const ph = () => { $("eph").innerHTML = E.im ? `<img src="${esc(E.im)}" alt="">` : `<span class="ph">No photo</span>`; };
   ph();
   $("efile").onchange = async (ev) => {
@@ -247,8 +251,9 @@ function edit(id) {
     if (dc > 0) E.dc = Math.round(dc * 100) / 100;
     if (ob > 0 && of > 0) { E.ob = ob; E.of = of; }
     if (E.dc && E.ob) E.xo = 1;
+    const sc = +$("e_sc").value; delete E.sc; if (sc >= 0) E.sc = sc;
     Object.assign(E, { id: ref, k: +$("e_k").value, n, a: $("e_a").value.trim(), d: $("e_d").value.trim(), ad: $("e_ad").value.trim(), p: Math.round(p * 100) / 100, s: sv === "" ? null : Math.max(0, Math.floor(+sv) || 0), off: $("e_on").checked ? 0 : 1 });
-    if (ENEW) W.items.unshift(E); else { const g = gi(E.id); ["dc", "ob", "of", "xo"].forEach((f) => delete g[f]); Object.assign(g, E); }
+    if (ENEW) W.items.unshift(E); else { const g = gi(E.id); ["dc", "ob", "of", "xo", "sc"].forEach((f) => delete g[f]); Object.assign(g, E); }
     close(); render(); toast(ENEW ? "Product added. Publish to make it live." : "Saved. Publish to make it live.");
   };
   if ($("edel")) $("edel").onclick = () => {
@@ -398,9 +403,17 @@ function dealErr(d) { const [k, n] = String(d).replace("Error: ", "").split(":")
 function renderCats() {
   const el = $("t-cats"), count = (k) => W.items.filter((i) => i.k === k).length;
   el.innerHTML = `<div class="panel"><h2 style="font-size:18px">Categories</h2><p class="mu sm" style="margin:0">The order here is the order of the filter buttons in the catalogue. A category can be deleted once it has no products.</p>
-<div id="clist">${W.cats.map((c, k) => `<div class="cat" data-k="${k}"><span class="dot" style="background:${esc(c.c)}"></span><input value="${esc(c.e)}" data-f="e" aria-label="Icon" maxlength="8"><input value="${esc(c.n)}" data-f="n" aria-label="Name (English)" maxlength="60"><input class="ar" value="${esc(c.a)}" data-f="a" dir="rtl" aria-label="Name (Arabic)" maxlength="60"><input class="cl" type="color" value="${esc(c.c)}" data-f="c" aria-label="Colour"><div class="row acts"><span class="mu sm">${count(k)} products</span><button class="btn" data-mv="-1" ${k ? "" : "disabled"} aria-label="Move up">↑</button><button class="btn" data-mv="1" ${k < W.cats.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button class="btn dng" data-del ${count(k) ? "disabled" : ""}>Delete</button></div></div>`).join("")}</div>
+<div id="clist">${W.cats.map((c, k) => `<div class="cat" data-k="${k}"><span class="dot" style="background:${esc(c.c)}"></span><input value="${esc(c.e)}" data-f="e" aria-label="Icon" maxlength="8"><input value="${esc(c.n)}" data-f="n" aria-label="Name (English)" maxlength="60"><input class="ar" value="${esc(c.a)}" data-f="a" dir="rtl" aria-label="Name (Arabic)" maxlength="60"><input class="cl" type="color" value="${esc(c.c)}" data-f="c" aria-label="Colour"><div class="row acts"><span class="mu sm">${count(k)} products</span><button class="btn" data-mv="-1" ${k ? "" : "disabled"} aria-label="Move up">↑</button><button class="btn" data-mv="1" ${k < W.cats.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button class="btn dng" data-del ${count(k) ? "disabled" : ""}>Delete</button></div><label class="f subs">Subcategories, one per line: English | Arabic<textarea data-sub rows="${Math.max(2, (c.sub || []).length + 1)}" placeholder="Knee supports | دعامات الركبة">${esc((c.sub || []).map((x) => x.n + (x.a ? " | " + x.a : "")).join("\n"))}</textarea></label></div>`).join("")}</div>
 <div class="row"><button class="btn pri" id="cadd">+ Add category</button></div></div>`;
-  $("clist").oninput = (e) => { const r = e.target.closest(".cat"); if (!r || !e.target.dataset.f) return; W.cats[+r.dataset.k][e.target.dataset.f] = e.target.value; if (e.target.dataset.f === "c") r.querySelector(".dot").style.background = e.target.value; state(); };
+  $("clist").oninput = (e) => {
+    const r = e.target.closest(".cat"); if (!r) return;
+    // A product keeps its subcategory by its line number, so rename a line in place rather than reordering lines.
+    if (e.target.dataset.sub !== undefined) {
+      const k = +r.dataset.k, sb = e.target.value.split("\n").map((l) => l.split("|")).filter((p) => p[0].trim()).slice(0, 30).map((p) => ({ n: p[0].trim().slice(0, 60), a: (p[1] || "").trim().slice(0, 60) }));
+      if (sb.length) W.cats[k].sub = sb; else delete W.cats[k].sub;
+      W.items.forEach((i) => { if (i.k === k && i.sc >= sb.length) delete i.sc; }); state(); return;
+    }
+    if (!e.target.dataset.f) return; W.cats[+r.dataset.k][e.target.dataset.f] = e.target.value; if (e.target.dataset.f === "c") r.querySelector(".dot").style.background = e.target.value; state(); };
   $("clist").onclick = (e) => {
     const r = e.target.closest(".cat"); if (!r) return; const k = +r.dataset.k;
     const mv = e.target.closest("[data-mv]");

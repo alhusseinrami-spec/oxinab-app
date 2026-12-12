@@ -95,6 +95,8 @@ tr.off td{opacity:.55}tr.chg td:first-child{box-shadow:inset 3px 0 var(--acc)}
 .panel{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px;max-width:720px}
 .cat{display:grid;grid-template-columns:auto 56px 1fr 1fr 52px auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)}
 .cat:last-child{border-bottom:0}
+.cat .subs{grid-column:3/-1}
+@media(max-width:640px){.cat .subs{grid-column:1/-1}}
 .cat .dot{width:14px;height:14px;border-radius:50%}
 .cat input[type=color]{padding:2px;height:36px;width:52px}
 @media(max-width:640px){.cat{grid-template-columns:auto 50px 1fr;}.cat .ar,.cat .cl{grid-column:2/-1}.cat .acts{grid-column:1/-1}}

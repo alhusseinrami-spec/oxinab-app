@@ -142,8 +142,23 @@ function fixup(data, version) {
 export function applyPatch(data) {
   if (!data || !Array.isArray(data.items)) return data;
   if ((data.pv || 0) < PATCH.v) {
-    if (Array.isArray(data.cats)) for (const c of PATCH.cats || [])
-      if (!data.cats.some((x) => x.n.toLowerCase() === c.n.toLowerCase()) && data.cats.length < 60) data.cats.push({ ...c });
+    // New categories go at the end; a category that already exists gets the subcategories it is missing.
+    if (Array.isArray(data.cats)) for (const c of PATCH.cats || []) {
+      const have = data.cats.find((x) => x.n.toLowerCase() === c.n.toLowerCase());
+      if (!have) { if (data.cats.length < 60) data.cats.push(structuredClone(c)); continue; }
+      for (const y of c.sub || []) {
+        if (!Array.isArray(have.sub)) have.sub = [];
+        if (!have.sub.some((z) => z.n.toLowerCase() === y.n.toLowerCase()) && have.sub.length < 30) have.sub.push({ ...y });
+      }
+    }
+    const rm = PATCH.remove;
+    if (rm && (data.pv || 0) < rm.v) {
+      const gone = new Set(rm.ids);
+      data.items = data.items.filter((i) => !gone.has(i.id));
+      if (Array.isArray(data.deals)) data.deals = data.deals
+        .map((d) => ({ ...d, items: (d.items || []).filter((x) => !gone.has(x.id)) }))
+        .filter((d) => d.items.length);
+    }
     const byId = new Map(data.items.map((i) => [i.id, i]));
     for (const x of PATCH.items) {
       let it = byId.get(x.id);
@@ -151,7 +166,8 @@ export function applyPatch(data) {
         if (!x.add || !Array.isArray(data.cats)) continue;
         const k = data.cats.findIndex((c) => c.n.toLowerCase() === x.add.cat.toLowerCase());
         // A new product starts with the placeholder stock, so it can be ordered until the real stock is uploaded.
-        it = { id: x.id, k: k < 0 ? 0 : k, n: x.add.n, a: x.add.a || "", d: "", ad: "", p: 0, s: PATCH.fillStock ? PATCH.fillStock.s : null, off: 0, im: "" };
+        const c = data.cats[k], sc = x.add.sub && c && Array.isArray(c.sub) ? c.sub.findIndex((y) => y.n.toLowerCase() === x.add.sub.toLowerCase()) : -1;
+        it = { id: x.id, k: k < 0 ? 0 : k, ...(sc >= 0 ? { sc } : {}), n: x.add.n, a: x.add.a || "", d: "", ad: "", p: 0, s: PATCH.fillStock ? PATCH.fillStock.s : null, off: 0, im: "" };
         data.items.push(it); byId.set(x.id, it);
       }
       if (x.im && (!it.im || (x.imOld && it.im === x.imOld))) it.im = x.im;
@@ -159,11 +175,6 @@ export function applyPatch(data) {
         it.p = x.p;
         if (!it.dc && !it.ob) { if (x.dc) it.dc = x.dc; if (x.ob && x.of) { it.ob = x.ob; it.of = x.of; } }
       }
-    }
-    const mv = PATCH.move;
-    if (mv && (data.pv || 0) < mv.v && Array.isArray(data.cats)) {
-      const k = data.cats.findIndex((c) => c.n.toLowerCase() === mv.to.toLowerCase());
-      if (k >= 0) for (const id of mv.ids) { const it = byId.get(id); if (it) it.k = k; }
     }
     const fs = PATCH.fillStock;
     if (fs && (data.pv || 0) < fs.v) for (const i of data.items) if (!(i.s > 0)) i.s = fs.s;
@@ -216,6 +227,8 @@ export function cleanCatalog(input) {
     a: str(c.a, 60),
     c: /^#[0-9a-f]{6}$/i.test(c.c) ? c.c : "#008dd5",
     e: str(c.e, 8) || "📦",
+    // Subcategories: a product's sc is its place in this list.
+    ...(Array.isArray(c.sub) && c.sub.length ? { sub: c.sub.slice(0, 30).map((x) => ({ n: str(x && x.n, 60) || "Subcategory", a: str(x && x.a, 60) })) } : {}),
   }));
   const seen = new Set();
   const items = input.items.map((i) => {
@@ -223,6 +236,7 @@ export function cleanCatalog(input) {
     if (!id || seen.has(id)) throw new Error("bad_ref:" + id);
     seen.add(id);
     const k = Number.isInteger(i.k) && i.k >= 0 && i.k < cats.length ? i.k : 0;
+    const sc = Number.isInteger(i.sc) && i.sc >= 0 && i.sc < (cats[k].sub || []).length ? i.sc : -1;
     const p = Number(i.p);
     const s = i.s === null || i.s === "" || i.s === undefined ? null : Math.max(0, Math.floor(Number(i.s)) || 0);
     const im = str(i.im, 300);
@@ -230,7 +244,7 @@ export function cleanCatalog(input) {
     const dc = Number(i.dc), ob = Math.floor(Number(i.ob)), of = Math.floor(Number(i.of));
     const offer = ob > 0 && ob <= 999 && of > 0 && of <= 999;
     return {
-      id, k,
+      id, k, ...(sc >= 0 ? { sc } : {}),
       n: str(i.n, 140) || id, a: str(i.a, 140),
       d: str(i.d, 400), ad: str(i.ad, 400),
       p: isFinite(p) && p >= 0 ? Math.round(p * 100) / 100 : 0,
