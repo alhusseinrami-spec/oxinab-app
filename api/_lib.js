@@ -176,6 +176,12 @@ export function applyPatch(data) {
         if (!it.dc && !it.ob) { if (x.dc) it.dc = x.dc; if (x.ob && x.of) { it.ob = x.ob; it.of = x.of; } }
       }
     }
+    // discount sets the client discount on every product of a category once (when pv goes past discount.v).
+    const dq = PATCH.discount;
+    if (dq && (data.pv || 0) < dq.v && Array.isArray(data.cats)) {
+      const k = data.cats.findIndex((c) => c.n.toLowerCase() === dq.cat.toLowerCase());
+      if (k >= 0) for (const i of data.items) if (i.k === k) { if (dq.dc > 0) i.dc = dq.dc; else delete i.dc; }
+    }
     const fs = PATCH.fillStock;
     if (fs && (data.pv || 0) < fs.v) for (const i of data.items) if (!(i.s > 0)) i.s = fs.s;
     data.pv = PATCH.v;

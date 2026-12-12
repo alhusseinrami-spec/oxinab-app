@@ -8,9 +8,11 @@
 // Raise v to apply a new list once more.
 // Categories listed in cats are added at the end of the category list if the catalogue has none by that name.
 // A category can have subcategories (sub); a product added with add.sub goes in the subcategory of that name.
+// discount gives every product of the category cat the client discount dc (%) once (when pv goes past discount.v).
 // remove deletes the listed products from the catalogue once (when pv goes past remove.v), and takes them out of deals.
 const PATCH = {
-v: 15,
+v: 16,
+  discount: { v: 16, cat: "Tynor", dc: 20 },
 cats: [
   {"n": "Tynor", "a": "تاينور", "c": "#00599c", "e": "🦵", "sub": [
     {"n": "Cervical aids", "a": "دعامات الرقبة"},
