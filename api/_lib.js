@@ -142,6 +142,8 @@ function fixup(data, version) {
 export function applyPatch(data) {
   if (!data || !Array.isArray(data.items)) return data;
   if ((data.pv || 0) < PATCH.v) {
+    if (Array.isArray(data.cats)) for (const c of PATCH.cats || [])
+      if (!data.cats.some((x) => x.n.toLowerCase() === c.n.toLowerCase()) && data.cats.length < 60) data.cats.push({ ...c });
     const byId = new Map(data.items.map((i) => [i.id, i]));
     for (const x of PATCH.items) {
       let it = byId.get(x.id);
@@ -157,6 +159,11 @@ export function applyPatch(data) {
         it.p = x.p;
         if (!it.dc && !it.ob) { if (x.dc) it.dc = x.dc; if (x.ob && x.of) { it.ob = x.ob; it.of = x.of; } }
       }
+    }
+    const mv = PATCH.move;
+    if (mv && (data.pv || 0) < mv.v && Array.isArray(data.cats)) {
+      const k = data.cats.findIndex((c) => c.n.toLowerCase() === mv.to.toLowerCase());
+      if (k >= 0) for (const id of mv.ids) { const it = byId.get(id); if (it) it.k = k; }
     }
     const fs = PATCH.fillStock;
     if (fs && (data.pv || 0) < fs.v) for (const i of data.items) if (!(i.s > 0)) i.s = fs.s;

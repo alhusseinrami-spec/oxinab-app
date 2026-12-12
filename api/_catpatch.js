@@ -6,8 +6,13 @@
 // Products listed with "add" are created if the catalogue doesn't have them, with the placeholder stock below.
 // The stock of existing products is never touched.
 // Raise v to apply a new list once more.
-export default {
-v: 9,
+// Categories listed in cats are added at the end of the category list if the catalogue has none by that name.
+// move puts the listed products in another category, once (when pv goes past move.v).
+const PATCH = {
+v: 10,
+cats: [
+  {"n": "Tynor", "a": "تاينور", "c": "#00599c", "e": "🦵"},
+],
 // Placeholder stock until the real stock is uploaded: once (when pv goes past 2), every product with no stock
 // or 0 gets this quantity, so all products can be ordered. A stock upload replaces it as usual.
 fillStock: { v: 3, s: 20 },
@@ -280,3 +285,6 @@ items: [
   {"id": "MLS-ROLL72", "p": 3.9, "im": "/img/mls-paper-roll.jpg", "add": {"n": "Examination roll paper, 72 m (paper, not tissue)", "a": "ورق فحص رول 72 م (ورق وليس محارم)", "cat": "Clinic & exam room"}, "src": "Oxinab medical & lab supplies price list (Nov 2026)"},
 ],
 };
+// Every Tynor product (from the Tynor price list and product sheet, plus the Tynor wheelchair) goes in the Tynor category.
+PATCH.move = { v: 10, to: "Tynor", ids: [...new Set([...PATCH.items.filter((x) => /^Tynor/.test(x.src)).map((x) => x.id), "L52UN"])] };
+export default PATCH;
