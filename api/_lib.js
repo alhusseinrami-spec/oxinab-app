@@ -167,7 +167,7 @@ export function applyPatch(data) {
         const k = data.cats.findIndex((c) => c.n.toLowerCase() === x.add.cat.toLowerCase());
         // A new product starts with the placeholder stock, so it can be ordered until the real stock is uploaded.
         const c = data.cats[k], sc = x.add.sub && c && Array.isArray(c.sub) ? c.sub.findIndex((y) => y.n.toLowerCase() === x.add.sub.toLowerCase()) : -1;
-        it = { id: x.id, k: k < 0 ? 0 : k, ...(sc >= 0 ? { sc } : {}), n: x.add.n, a: x.add.a || "", d: "", ad: "", p: 0, s: PATCH.fillStock ? PATCH.fillStock.s : null, off: 0, im: "" };
+        it = { id: x.id, k: k < 0 ? 0 : k, ...(sc >= 0 ? { sc } : {}), n: x.add.n, a: x.add.a || "", d: x.add.d || "", ad: x.add.ad || "", p: 0, s: PATCH.fillStock ? PATCH.fillStock.s : null, off: 0, im: "" };
         data.items.push(it); byId.set(x.id, it);
       }
       if (x.im && (!it.im || (x.imOld && it.im === x.imOld))) it.im = x.im;
