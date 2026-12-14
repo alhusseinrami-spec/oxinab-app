@@ -51,7 +51,7 @@ let opt={};try{const o=JSON.parse(localStorage.getItem('oxof')||'null');const ol
  if(old&&typeof old==='object'&&!Array.isArray(old)){localStorage.removeItem('oxo');opt=o||old}else opt=o||{};if(!opt||typeof opt!=='object'||Array.isArray(opt))opt={}}catch(e){}
 const save=()=>{try{localStorage.setItem('oxc',JSON.stringify(cart));localStorage.setItem('oxof',JSON.stringify(opt))}catch(e){}};
 const out=p=>p.s===0;
-let cart={},cat=-1,q='',sub=-1,subK=-1;
+let cart={},cat=-1,q='',sub=-1,subK=-1,catName='';
 const newOID=()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(6));return Array.from(r,x=>c[x%c.length]).join('')};
 let OID=newOID();
 const who=()=>({name:($('u_n').value||'').trim(),phone:($('u_p').value||'').trim(),addr:($('u_a').value||'').trim()});
@@ -88,6 +88,7 @@ function load(d){
  byId={};P.forEach(p=>byId[p.id]=p);DL={};(d.deals||[]).forEach(x=>{if(dealOn(x))DL[x.id]=x});cnt=CATS.map((c,i)=>P.filter(p=>p.ci===i).length);
  const c0=cart;cart={};
  try{const s=Object.keys(c0).length?c0:JSON.parse(localStorage.getItem('oxc')||'{}');for(const k in s){if((isD(k)?DL[k.slice(2)]&&dealOk(DL[k.slice(2)]):byId[k]&&!out(byId[k]))&&s[k]>0)cart[k]=s[k]}}catch(e){}
+ catByName();
  if(cat>=CATS.length)cat=-1;
  updTxt();all();
 }
@@ -246,7 +247,10 @@ async function refresh(){
  if(!D){try{const r=await fetch('/catalog.json');load(await r.json())}catch(e){$('g').innerHTML=emptyBox('📡','Could not load the catalogue','Check your internet connection and try again.',`<button class="eb pri" onclick="refresh()">${t('Try again')}</button><a class="eb" href="https://wa.me/${WA}" target="_blank" rel="noopener">💬 ${t('Ask on WhatsApp')}</a>`)}}
 }
 try{const s=localStorage.getItem('oxd');if(s)load(JSON.parse(s))}catch(e){}
-const hc=()=>{if(location.hash==='#deals'){setTimeout(()=>{const e=$('deals');if(e&&!e.hidden)e.scrollIntoView()},50);return}const sq=location.hash.match(/^#q:(.+)$/);if(sq){let v='';try{v=decodeURIComponent(sq[1])}catch(e){}if(D)search(v);else{q=v.trim().toLowerCase();$('hq').value=v;cat=-1}setTimeout(()=>$('shop').scrollIntoView(),50);return}const m=location.hash.match(/^#c(\d+)$/);if(m){cat=+m[1];if(D){chips();draw()}setTimeout(()=>$('shop').scrollIntoView(),50)}};hc();addEventListener('hashchange',hc);
+/* #lab opens the laboratory & rapid tests section (used by the printed QR codes); #cat:<name> opens any category by its name,
+   so a printed link keeps working if the categories are reordered. */
+function catByName(){if(!catName)return;const v=catName.toLowerCase(),i=CATS.findIndex(c=>v==='lab'?/laborator|rapid test/i.test(c.n):c.n.toLowerCase()===v);if(i>=0){q='';$('hq').value='';cat=i;catName=''}}
+const hc=()=>{if(location.hash==='#deals'){setTimeout(()=>{const e=$('deals');if(e&&!e.hidden)e.scrollIntoView()},50);return}const sq=location.hash.match(/^#q:(.+)$/);if(sq){let v='';try{v=decodeURIComponent(sq[1])}catch(e){}if(D)search(v);else{q=v.trim().toLowerCase();$('hq').value=v;cat=-1}setTimeout(()=>$('shop').scrollIntoView(),50);return}const m=location.hash.match(/^#c(\d+)$/);if(m){cat=+m[1];if(D){chips();draw()}setTimeout(()=>$('shop').scrollIntoView(),50);return}const cn=location.hash.match(/^#(lab)$|^#cat:(.+)$/);if(cn){let v='lab';if(cn[2])try{v=decodeURIComponent(cn[2])}catch(e){}catName=v;if(D){catByName();chips();draw()}setTimeout(()=>$('shop').scrollIntoView(),50)}};hc();addEventListener('hashchange',hc);
 stat();refresh();
 {const h=document.querySelector('header.top'),f=()=>h.classList.toggle('sc',scrollY>8);addEventListener('scroll',f,{passive:true});f()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refresh();flushOrders(3000)}});
