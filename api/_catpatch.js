@@ -11,7 +11,7 @@
 // discount gives every product of the category cat the client discount dc (%) once (when pv goes past discount.v).
 // remove deletes the listed products from the catalogue once (when pv goes past remove.v), and takes them out of deals.
 const PATCH = {
-v: 17,
+v: 18,
   discount: { v: 16, cat: "Tynor", dc: 20 },
 cats: [
   {"n": "Tynor", "a": "تاينور", "c": "#00599c", "e": "🦵", "sub": [
@@ -375,6 +375,32 @@ items: [
   {"id": "AC-OTH-02", "add": {"n": "ACON RF IgM rapid test", "a": "فحص سريع ACON ‏RF IgM", "cat": "Laboratory & rapid tests", "sub": "Other tests", "d": "Professional rapid test cassette (ACON / Flowflex). Ask us for the price and pack size.", "ad": "فحص سريع احترافي (ACON / Flowflex). اسألنا عن السعر وحجم العبوة."}, "src": "ACON / Flowflex new product launch flyer (Dec 2026)"},
   {"id": "AC-OTH-03", "add": {"n": "ACON Monkeypox Ag rapid test", "a": "فحص سريع ACON ‏Monkeypox Ag", "cat": "Laboratory & rapid tests", "sub": "Other tests", "d": "Professional rapid test cassette (ACON / Flowflex). Ask us for the price and pack size.", "ad": "فحص سريع احترافي (ACON / Flowflex). اسألنا عن السعر وحجم العبوة."}, "src": "ACON / Flowflex new product launch flyer (Dec 2026)"},
   {"id": "AC-OTH-04", "add": {"n": "ACON Monkeypox Ab rapid test", "a": "فحص سريع ACON ‏Monkeypox Ab", "cat": "Laboratory & rapid tests", "sub": "Other tests", "d": "Professional rapid test cassette (ACON / Flowflex). Ask us for the price and pack size.", "ad": "فحص سريع احترافي (ACON / Flowflex). اسألنا عن السعر وحجم العبوة."}, "src": "ACON / Flowflex new product launch flyer (Dec 2026)"},
+  // ACON supplier quotes (per test) + 40% = Oxinab price. Fills only products that have no price yet.
+  {"id": "AC-BLO-01", "p": 0.7, "src": "ACON quote $0.5/test + 40%"},
+  {"id": "AC-BLO-03", "p": 0.7, "src": "ACON quote $0.5/test + 40%"},
+  {"id": "AC-HEP-03", "p": 0.7, "src": "ACON quote $0.5/test + 40%"},
+  {"id": "AC-GI-03", "p": 0.77, "src": "ACON quote $0.55/test + 40%"},
+  {"id": "AC-GI-04", "p": 1.26, "src": "ACON quote $0.9/test + 40%"},
+  {"id": "AC-BLO-02", "p": 0.53, "src": "ACON quote $0.38/test + 40%"},
+  {"id": "AC-BLO-04", "p": 0.56, "src": "ACON quote $0.4/test + 40%"},
+  {"id": "AC-DOA-14", "p": 0.98, "src": "ACON quote $0.7/test + 40%"},
+  {"id": "AC-DOA-19", "p": 0.98, "src": "ACON quote $0.7/test + 40%"},
+  {"id": "AC-DOA-21", "p": 0.98, "src": "ACON quote $0.7/test + 40%"},
+  {"id": "AC-DOA-04", "p": 0.98, "src": "ACON quote $0.7/test + 40%"},
+  {"id": "AC-DOA-03", "p": 0.98, "src": "ACON quote $0.7/test + 40%"},
+  {"id": "AC-DOA-05", "p": 0.98, "src": "ACON quote $0.7/test + 40%"},
+  {"id": "AC-GI-14", "p": 2.31, "src": "ACON quote $1.65/test + 40%"},
+  {"id": "AC-GI-07", "p": 1.26, "src": "ACON quote $0.9/test + 40%"},
+  {"id": "AC-GI-09", "p": 1.75, "src": "ACON quote $1.25/test + 40%"},
+  {"id": "AC-GI-02", "p": 3.15, "src": "ACON quote $2.25/test + 40%"},
+  {"id": "AC-RES-08", "p": 1.4, "src": "ACON quote $1.0/test + 40%"},
+  {"id": "AC-RES-01", "p": 1.26, "src": "ACON quote $0.9/test + 40%"},
+  {"id": "AC-RES-03", "p": 1.82, "src": "ACON quote $1.3/test + 40%"},
+  {"id": "AC-RES-06", "p": 2.45, "src": "ACON quote $1.75/test + 40%"},
+  {"id": "AC-RES-07", "p": 3.85, "src": "ACON quote $2.75/test + 40%"},
+  {"id": "AC-DOA-25", "p": 3.15, "add": {"n": "ACON Multi-drug 7 panel rapid test (AMP/BAR/BZO/COC/MOP/THC/TRA)", "a": "فحص سريع ACON ‏متعدد المخدرات 7 لوحات (AMP/BAR/BZO/COC/MOP/THC/TRA)", "cat": "Laboratory & rapid tests", "sub": "Drugs of abuse", "d": "Urine. Price per test, 25 tests per box (ref. L031-64075-201).", "ad": "بول. السعر لكل فحص، 25 فحصاً في العلبة (المرجع L031-64075-201)."}, "src": "ACON quote $2.25/test + 40%"},
+  {"id": "AC-DOA-26", "p": 4.9, "add": {"n": "ACON Multi-drug 12 panel rapid test (AMP/BAR/BZO/COC/MET/MOP/MTD/PCP/TCA/THC/MDMA/OPI)", "a": "فحص سريع ACON ‏متعدد المخدرات 12 لوحة", "cat": "Laboratory & rapid tests", "sub": "Drugs of abuse", "d": "Urine: AMP, BAR, BZO, COC, MET, MOP, MTD, PCP, TCA, THC, MDMA, OPI. Price per test, 25 tests per box (ref. L031-64125-201).", "ad": "بول: AMP, BAR, BZO, COC, MET, MOP, MTD, PCP, TCA, THC, MDMA, OPI. السعر لكل فحص، 25 فحصاً في العلبة (المرجع L031-64125-201)."}, "src": "ACON quote $3.5/test + 40%"},
+  {"id": "AC-WOM-04", "p": 2.45, "add": {"n": "ACON Strep B Ag rapid test", "a": "فحص سريع ACON ‏Strep B Ag", "cat": "Laboratory & rapid tests", "sub": "Women's health", "d": "Professional rapid test cassette (ACON / Flowflex). Swab. Price per test.", "ad": "فحص سريع احترافي (ACON / Flowflex). مسحة. السعر لكل فحص."}, "src": "ACON quote $1.75/test + 40%"},
 ],
 };
 export default PATCH;
