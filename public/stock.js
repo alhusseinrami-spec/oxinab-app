@@ -261,6 +261,7 @@ function skProfit() {
       add(key, P, [l.id, l.n], rev, cost, l.q); add(ck, C, cl, rev, cost, l.q);
     }
     if (extra) { add("_ship", P, ["", "Delivery charged"], extra, 0, 0); add(ck, C, cl, extra, 0, 0); }
+    if (s.disc) { add("_disc", P, ["", "Discounts on invoice totals"], -s.disc, 0, 0); add(ck, C, cl, -s.disc, 0, 0); }
   }
   for (const r of AC.returns) {
     if (r.void || r.date < SV.from || r.date > SV.to) continue;
