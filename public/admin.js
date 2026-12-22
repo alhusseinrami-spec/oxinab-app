@@ -67,7 +67,7 @@ async function start() {
   if (!W) W = clone(LIVE);
   $("app").hidden = false; $("login").hidden = true;
   roleView();
-  warn(); render(); loadOrders(); if (!isAcct() && typeof salesLoad === "function") salesLoad();
+  warn(); render(); loadOrders(); if (typeof skLoad === "function") skLoad().catch(() => {}); if (!isAcct() && typeof salesLoad === "function") salesLoad();
 }
 /* Accountants use the command center like the owner, except: no order status changes, no driver or accountant
    accounts, no notifications and no sales team. The server refuses those too; this only hides them. */
@@ -142,11 +142,11 @@ document.querySelector("nav.tabs").onclick = (e) => {
   const b = e.target.closest("button[data-t]"); if (!b) return;
   TAB = b.dataset.t;
   document.querySelectorAll("nav.tabs button").forEach((x) => x.setAttribute("aria-selected", x === b ? "true" : "false"));
-  ["products", "orders", "invoice", "clients", "banners", "deals", "competitors", "cats", "sales", "push", "settings"].forEach((t) => ($("t-" + t).hidden = t !== TAB));
+  ["products", "orders", "invoice", "clients", "stock", "banners", "deals", "competitors", "cats", "sales", "push", "settings"].forEach((t) => ($("t-" + t).hidden = t !== TAB));
   render();
   if (TAB === "orders") loadOrders();
 };
-function render() { state(); ({ products: renderProducts, orders: renderOrders, invoice: () => renderInvoice(), clients: () => renderClients(), banners: renderBanners, deals: renderDeals, competitors: () => cmpRender(), cats: renderCats, sales: () => salesRender(), push: renderPush, settings: renderSettings })[TAB](); }
+function render() { state(); ({ products: renderProducts, orders: renderOrders, invoice: () => renderInvoice(), clients: () => renderClients(), stock: () => renderStock(), banners: renderBanners, deals: renderDeals, competitors: () => cmpRender(), cats: renderCats, sales: () => salesRender(), push: renderPush, settings: renderSettings })[TAB](); }
 
 /* ---------- Products ---------- */
 const live = (id) => LIVE.items.find((i) => i.id === id);

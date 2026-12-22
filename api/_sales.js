@@ -14,6 +14,7 @@ import { json, guard, isAdmin, repFromReq, sameOrigin, blobReady, loadCatalogFas
 import { getState, setState, saveOrder, writeTrack, trackFromOrder } from "./_orders.js";
 import { hashPin, checkPin, normPhone, pinVer } from "./_drivers.js";
 import { cleanDoc, issueProforma, loadCfg } from "./_proforma.js";
+import { changeStock } from "./_stock.js";
 
 export { checkPin };
 export const loadReps = async () => (await getState("reps")) || [];
@@ -293,22 +294,14 @@ export async function salesPOST(req) {
    What was taken is remembered per order ("stk"), so cancelling the order in the command center puts it back,
    and un-cancelling takes it out again. */
 // Take units out (sign 1) or put them back (sign -1). Returns what really moved, so a cancel puts back exactly that.
-async function moveStock(pairs, sign) {
-  const c = await loadCatalog();
-  if (c.version === "seed") return []; // never publish the built-in list over a real one
-  const byId = new Map(c.data.items.map((i) => [i.id, i])), moved = [];
-  for (const [id, q] of pairs) {
-    const it = byId.get(id); if (!it || it.s === null || it.s === undefined || !(q > 0)) continue;
-    const n = sign > 0 ? Math.min(it.s, q) : q;
-    if (n > 0) { it.s += sign > 0 ? -n : n; moved.push([id, n]); }
-  }
-  if (moved.length) await saveCatalog(c.data);
-  return moved;
+async function moveStock(pairs, sign, ref) {
+  const moved = await changeStock(pairs.filter(([, q]) => q > 0).map(([id, q]) => ({ id, q: -sign * q })), { k: sign > 0 ? "so" : "cx", ref: ref ? "#" + ref : "", note: sign > 0 ? "Sales app order" : "Order cancelled", by: "Sales app" });
+  return moved.map(([id, q]) => [id, Math.abs(q)]);
 }
 async function stockOut(orderId, pairs) {
   pairs = pairs.filter(([id, q]) => id && q > 0);
   const st = (await getState("stk")) || {};
-  st[orderId] = { items: pairs, took: await moveStock(pairs, 1), out: true, at: Date.now() };
+  st[orderId] = { items: pairs, took: await moveStock(pairs, 1, orderId), out: true, at: Date.now() };
   for (const [k, v] of Object.entries(st)) if (Date.now() - (v.at || 0) > 180 * 864e5) delete st[k];
   await setState("stk", st);
 }
@@ -317,8 +310,8 @@ export async function stockOnStatus(orderId, status) {
   const st = await getState("stk"), rec = st && st[orderId];
   if (!rec) return;
   const cancel = status === "cancelled";
-  if (cancel && rec.out) { await moveStock(rec.took || [], -1); rec.took = []; rec.out = false; }
-  else if (!cancel && !rec.out) { rec.took = await moveStock(rec.items, 1); rec.out = true; }
+  if (cancel && rec.out) { await moveStock(rec.took || [], -1, orderId); rec.took = []; rec.out = false; }
+  else if (!cancel && !rec.out) { rec.took = await moveStock(rec.items, 1, orderId); rec.out = true; }
   else return;
   await setState("stk", st);
 }

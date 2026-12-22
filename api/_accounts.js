@@ -13,7 +13,8 @@
                moved (units put back in stock), void, by, at } */
 import { randomBytes } from "node:crypto";
 import { put } from "@vercel/blob";
-import { json, listAll, loadCatalog, saveCatalog } from "./_lib.js";
+import { json, listAll } from "./_lib.js";
+import { changeStock } from "./_stock.js";
 import { getState, setState, seal, open } from "./_orders.js";
 import { loadInvoices } from "./_invoice.js";
 import { normPhone } from "./_drivers.js";
@@ -81,18 +82,10 @@ function cleanReturn(d) {
   if (!str(d.cl, 20)) throw new Error("client_needed");
   return { cl: str(d.cl, 20), date: day(d.date, today()), inv: str(d.inv, 12), lines, reason: str(d.reason, 400), restock: d.restock ? 1 : 0 };
 }
-// Put returned units back in the catalogue's stock (only products whose stock is tracked). sign -1 takes them out again.
-async function restock(pairs, sign) {
-  const c = await loadCatalog();
-  if (c.version === "seed") return [];
-  const byId = new Map(c.data.items.map((i) => [i.id, i])), moved = [];
-  for (const [id, q] of pairs) {
-    const it = byId.get(id); if (!it || it.s === null || it.s === undefined || !(q > 0)) continue;
-    const n = sign > 0 ? q : Math.min(it.s, q);
-    if (n > 0) { it.s += sign > 0 ? n : -n; moved.push([id, n]); }
-  }
-  if (moved.length) await saveCatalog(c.data);
-  return moved;
+// Put returned units back in the catalogue's stock (and the movement log); sign -1 takes them out again.
+async function restock(pairs, sign, meta) {
+  const moved = await changeStock(pairs.map(([id, q]) => ({ id, q: sign * q, ...(meta.amt ? { amt: meta.amt[id] } : {}) })), meta);
+  return moved.map(([id, q]) => [id, Math.abs(q)]);
 }
 
 /* ---------- Route ---------- */
@@ -167,7 +160,7 @@ export async function clientsPOST(b, who) {
       const out = { ...d, no: `SR-${y}-${String(n + 1).padStart(4, "0")}`, moved: [], by, at: new Date().toISOString() };
       await writeReturn(out);
       if (d.restock) {
-        try { out.moved = await restock(d.lines.filter((l) => l.id).map((l) => [l.id, l.q]), 1); if (out.moved.length) await writeReturn(out); }
+        try { out.moved = await restock(d.lines.filter((l) => l.id).map((l) => [l.id, l.q]), 1, { k: "ret", date: d.date, ref: out.no, cl: d.cl, note: d.reason, by }); if (out.moved.length) await writeReturn(out); }
         catch (e) { console.error("return.restock_failed", out.no, e && e.message); }
       }
       console.log("accounts.return", out.no, d.cl, by);
@@ -179,7 +172,7 @@ export async function clientsPOST(b, who) {
       const d = await readReturn(f);
       if (d.void) return json({ ok: true, doc: d });
       d.void = { at: new Date().toISOString(), by };
-      if (d.moved && d.moved.length) { try { await restock(d.moved, -1); } catch (e) { console.error("return.unstock_failed", d.no, e && e.message); } }
+      if (d.moved && d.moved.length) { try { await restock(d.moved, -1, { k: "rcx", ref: d.no, cl: d.cl, note: "Return cancelled", by }); } catch (e) { console.error("return.unstock_failed", d.no, e && e.message); } }
       await writeReturn(d);
       return json({ ok: true, doc: d });
     }

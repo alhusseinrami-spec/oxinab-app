@@ -90,7 +90,7 @@ function renderClients() {
   el.innerHTML = `<div class="sum"><button data-acf="all"><b>${on.length}</b><span>Active clients</span></button><button data-acf="owing"><b>${acM(owed)}</b><span>Owed to us</span></button><button data-acf="overdue" class="x"><b>${acM(over)}</b><span>Overdue</span></button><button data-acf="all"><b>${acM(month)}</b><span>Sales this month (net of returns)</span></button></div>
 <div class="bar"><input type="search" id="acq" placeholder="Search name, code, phone or area" value="${esc(CV.q)}" aria-label="Search clients">
 <select id="acf" aria-label="Show"><option value="all">All active clients</option><option value="owing">Owing money</option><option value="overdue">Overdue</option><option value="limit">Over credit limit</option><option value="off">Switched off</option></select>
-<button class="btn" id="acref">↻ Refresh</button><span class="sp"></span><button class="btn" id="acimp">Find clients in past orders and invoices</button><button class="btn pri" id="acnew">+ New client</button></div>
+<button class="btn" id="acref">↻ Refresh</button><button class="btn" id="acxl">⬇ Excel</button><span class="sp"></span><button class="btn" id="acimp">Find clients in past orders and invoices</button><button class="btn pri" id="acnew">+ New client</button></div>
 ${unl ? `<div class="notice">${unl} ${unl === 1 ? "invoice is" : "invoices are"} not linked to a client account yet. Use "Find clients in past orders and invoices", or give the client the same phone number or Customer ID as on the invoice.</div>` : ""}
 <div class="tw"><table><thead><tr><th>Code</th><th>Client</th><th>Phone</th><th>Area</th><th style="text-align:end">Bought</th><th>Last purchase</th><th style="text-align:end">Balance</th><th></th></tr></thead><tbody id="acrows"></tbody></table></div>
 <p class="mu sm">The balance is invoices and charges, less payments, discounts and sales returns. Orders show in each client's history; they count in the balance once you make their invoice.</p>`;
@@ -113,6 +113,7 @@ ${unl ? `<div class="notice">${unl} ${unl === 1 ? "invoice is" : "invoices are"}
   el.querySelector(".sum").onclick = (e) => { const b = e.target.closest("[data-acf]"); if (b) { CV.f = b.dataset.acf; $("acf").value = CV.f; rows(); } };
   $("acref").onclick = async () => { $("acref").disabled = true; try { await Promise.all([acLoad(true), loadOrders()]); toast("Client accounts are up to date."); } catch (e) {} renderClients(); };
   $("acnew").onclick = () => acEdit(null);
+  $("acxl").onclick = () => xlsxDownload(`Oxinab-clients-${ivToday()}.xlsx`, [{ name: "Clients", rows: AC.clients.map((c) => { const s = S.get(c.id); return { "Customer ID": c.code, Name: c.n, Company: c.co, Type: AC_KIND[c.k] || c.k, Phone: c.tel, Email: c.em, Area: c.area, Address: c.addr, "Terms (days)": c.terms, "Credit limit $": c.lim, "Bought (net) $": s.bought, "Last purchase": s.last, "Balance $": s.bal, "Not due $": s.ag.cur, "1-30 days $": s.ag.d30, "31-60 days $": s.ag.d60, "61-90 days $": s.ag.d90, "Over 90 days $": s.ag.old, Active: c.on ? "Yes" : "No" }; }) }]);
   $("acimp").onclick = acImport;
   $("acrows").onclick = (e) => { const b = e.target.closest("[data-acopen]"); if (b) { CV.open = b.dataset.acopen; CV.sub = "statement"; renderClients(); window.scrollTo(0, 0); } };
 }
@@ -180,7 +181,7 @@ function acStatementView(c, s) {
   const ag = acAging(L, to), close = acBal(L, to);
   $("acbody").innerHTML = `<div class="bar"><label class="f">From<input type="date" id="acfrom" value="${esc(from)}"></label><label class="f">To<input type="date" id="acto" value="${esc(to)}"></label>
 <div class="row" style="align-self:flex-end"><button class="btn" data-acper="year">This year</button><button class="btn" data-acper="all">All time</button><button class="btn" data-acper="90">Last 90 days</button></div><span class="sp"></span>
-<button class="btn pri" id="acstpdf" style="align-self:flex-end">📄 Statement PDF</button></div>
+<button class="btn" id="acstxl" style="align-self:flex-end">⬇ Excel</button><button class="btn pri" id="acstpdf" style="align-self:flex-end">📄 Statement PDF</button></div>
 <div class="tw"><table><thead><tr><th>Date</th><th>Ref</th><th>Details</th><th style="text-align:end">Debit</th><th style="text-align:end">Credit</th><th style="text-align:end">Balance</th><th></th></tr></thead><tbody>
 <tr><td>${ivDate(from)}</td><td></td><td><b>Balance brought forward</b></td><td></td><td></td><td style="text-align:end"><b>${acM(bf)}</b></td><td></td></tr>
 ${rows.map((x) => { run = r2(run + x.dr - x.cr); return `<tr><td>${ivDate(x.date)}</td><td class="ref">${x.k === "inv" ? `<a href="#" data-acinv="${esc(x.ref)}">${esc(x.ref)}</a>` : x.k === "ret" ? `<a href="#" data-acrpdf="${esc(x.ref)}">${esc(x.ref)}</a>` : esc(x.ref)}</td><td>${esc(x.desc)}${x.k === "inv" && x.due && x.due !== x.date ? `<br><span class="mu sm">Due ${ivDate(x.due)}</span>` : ""}</td><td style="text-align:end">${x.dr ? acM(x.dr) : ""}</td><td style="text-align:end">${x.cr ? acM(x.cr) : ""}</td><td style="text-align:end">${acM(run)}</td><td>${["pay", "chg", "disc"].includes(x.k) ? `<button class="btn" data-acdelpay="${esc(x.doc.id)}" aria-label="Remove this line" title="Entered by ${esc(x.doc.by || "")}">✕</button>` : ""}</td></tr>`; }).join("")}
@@ -196,6 +197,7 @@ ${rows.map((x) => { run = r2(run + x.dr - x.cr); return `<tr><td>${ivDate(x.date
     go();
   }));
   $("acstpdf").onclick = () => acStatementShow(c, from, to);
+  $("acstxl").onclick = () => { let b = bf; xlsxDownload(`Oxinab-statement-${c.code}-${from}-to-${to}.xlsx`, [{ name: "Statement " + c.code, rows: [{ Date: from, Ref: "", Details: "Balance brought forward", "Debit $": "", "Credit $": "", "Balance $": bf }, ...rows.map((x) => { b = r2(b + x.dr - x.cr); return { Date: x.date, Ref: x.ref, Details: x.desc, "Debit $": x.dr || "", "Credit $": x.cr || "", "Balance $": b }; })] }]); };
 }
 
 function acPurchases(c) {
@@ -353,7 +355,7 @@ function acPages({ title, meta, bill, cols, thead, rows, end, cont }) {
   const pages = [];
   const head = `<div class="ivtop"><div><img class="ivlogo" src="/invoice-logo.jpg" alt=""><p class="ivfrom"><b>Beirut - Lebanon</b><br><b>WA : +961 76 878 113</b><br><b>Email :</b> sales@oxinab.me</p></div>
 <div class="ivr"><h1 class="ach">${title}</h1><table class="ivmeta">${meta.map(([k, v]) => `<tr><td>${k}</td><td class="bx">${v || "&nbsp;"}</td></tr>`).join("")}</table></div></div>
-<div class="ivbill"><div class="bar">${bill[0]}</div><p>${bill[1] || "&nbsp;"}</p></div>`;
+${bill ? `<div class="ivbill"><div class="bar">${bill[0]}</div><p>${bill[1] || "&nbsp;"}</p></div>` : ""}`;
   const page = (first) => {
     const p = document.createElement("section"); p.className = "ivp acp";
     p.innerHTML = `<div class="ivin">${first ? head : `<div class="ivcont"><img src="/invoice-logo.jpg" alt=""><b>${cont} <span style="color:#111;font-weight:400;font-size:13px">continued</span></b></div>`}<table class="ivt">${cols}${thead}<tbody></tbody></table><div class="ivend"></div></div><span class="ivpg"></span>`;
