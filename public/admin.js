@@ -493,7 +493,7 @@ start().catch((e) => { if (e.status !== 401) showLogin(); });
 /* ---------- Orders ---------- */
 // Every "Send order on WhatsApp" tap in the catalogue is saved here with its order number.
 let ORD = null, OF = { q: "", st: "all", per: "all" };
-const ST = { new: "New", confirmed: "Confirmed", preparing: "Preparing", out: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled" };
+const ST = { new: "New", confirmed: "Confirmed", preparing: "Preparing", out: "Out for delivery", delivered: "Delivered", paid: "Paid", cancelled: "Cancelled" };
 // For the date-and-time box: an ISO time shown in this computer's local time.
 const localDT = (iso) => { if (!iso) return ""; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 let OCHK = null, OERR = false, DRV = [], KVLIVE = false;
