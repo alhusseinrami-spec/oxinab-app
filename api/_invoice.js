@@ -22,7 +22,7 @@ export function cleanInvoice(d = {}) {
   const today = new Date().toISOString().slice(0, 10);
   return {
     date: DATE.test(d.date) ? d.date : today, due: DATE.test(d.due) ? d.due : (DATE.test(d.date) ? d.date : today),
-    cid: str(d.cid, 20), order: /^[A-Z0-9]{6}$/.test(d.order || "") ? d.order : "",
+    cid: str(d.cid, 20), cl: str(d.cl, 20), order: /^[A-Z0-9]{6}$/.test(d.order || "") ? d.order : "",
     client: { name: str(d.client?.name, 80), co: str(d.client?.co, 80), phone: str(d.client?.phone, 30), addr: str(d.client?.addr, 200) },
     lines, tva: num(d.tva, 0, 50), ship: num(d.ship, 0, 1e7),
     notes: str(d.notes, 800),
@@ -40,7 +40,9 @@ export async function nextInvoiceNo(year = new Date().getUTCFullYear()) {
 export async function loadInvoices(limit = 60) {
   const files = (await listAll("invoice/")).sort((a, b) => b.pathname.localeCompare(a.pathname)).slice(0, limit);
   const read = async (b) => { const r = await fetch(b.url, { cache: "no-store" }); if (!r.ok) throw new Error("fetch"); return open(await r.text()); };
-  return (await Promise.all(files.map((f) => read(f).catch(() => null)))).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < files.length; i += 20) out.push(...await Promise.all(files.slice(i, i + 20).map((f) => read(f).catch(() => null))));
+  return out.filter(Boolean);
 }
 // Give a cleaned invoice its number and keep it. want: a number typed in the tab; used only if it is free.
 export async function issueInvoice(doc, want) {

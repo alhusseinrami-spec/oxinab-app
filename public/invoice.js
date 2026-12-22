@@ -6,7 +6,7 @@ let INV = null; // { next, docs }
 const IVKEY = "oxinv-draft";
 const IV_NOTES = "Goods sold are non-returnable and non-exchangeable after 7 days from the date of receipt.\nInvoice payment in Lebanese Lira or US Dollars based on the official exchange rate.\nPrice includes delivery.";
 const ivToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
-const ivBlank = () => ({ text: "", no: "", cid: "", date: ivToday(), due: ivToday(), order: "", client: { name: "", addr: "", phone: "" }, lines: [], tva: 0, ship: 0, notes: IV_NOTES });
+const ivBlank = () => ({ text: "", no: "", cid: "", cl: "", date: ivToday(), due: ivToday(), order: "", client: { name: "", addr: "", phone: "" }, lines: [], tva: 0, ship: 0, notes: IV_NOTES });
 let IVD = (() => { try { return { ...ivBlank(), ...JSON.parse(localStorage.getItem(IVKEY) || "{}") }; } catch (e) { return ivBlank(); } })();
 const ivSave = () => { try { localStorage.setItem(IVKEY, JSON.stringify(IVD)); } catch (e) {} };
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
@@ -103,6 +103,7 @@ function renderInvoice() {
 <div class="row" style="margin-top:6px"><button class="btn pri" id="ivread">Read text</button><button class="btn" id="ivclear">Start a new invoice</button><span class="mu sm" id="ivmsg"></span></div></div>
 <div class="panel" style="max-width:none;margin-top:14px"><div class="g2">
 <fieldset class="pfs"><legend>Bill to</legend>
+<label class="f">Client account<input id="ivcl" list="ivcll" value="${esc(ivClLabel(D.cl))}" placeholder="Type a client's name, code or phone"><datalist id="ivcll">${(typeof AC !== "undefined" && AC ? AC.clients.filter((c) => c.on) : []).map((c) => `<option value="${esc(ivClLabel(c.id))}">`).join("")}</datalist></label>
 <label class="f">Name / pharmacy<input data-c="name" value="${esc(D.client.name)}" maxlength="80"></label>
 <label class="f">Area / address<input data-c="addr" value="${esc(D.client.addr)}" maxlength="200"></label>
 <label class="f">Phone<input data-c="phone" value="${esc(D.client.phone)}" maxlength="30" dir="ltr" inputmode="tel"></label></fieldset>
@@ -123,6 +124,15 @@ function renderInvoice() {
 <div class="row" style="margin-top:10px"><button class="btn" id="ivprev">Preview</button><span class="sp"></span><button class="btn pri" id="ivgo">Issue invoice (stamped PDF)</button></div></div>
 <div id="ivlist" style="margin-top:14px"></div>`;
   ivRows(); ivListDraw();
+  if (typeof AC !== "undefined" && !AC) acLoad().then(() => { if (TAB === "invoice") renderInvoice(); }).catch(() => {});
+  $("ivcl").onchange = (e) => {
+    const c = AC && AC.clients.find((x) => ivClLabel(x.id) === e.target.value);
+    if (!e.target.value) { D.cl = ""; ivSave(); return; }
+    if (!c) return;
+    D.cl = c.id; D.cid = c.code;
+    D.client = { name: c.co && c.co !== c.n ? `${c.co} (${c.n})` : c.n, addr: [c.addr, c.area].filter(Boolean).join(", "), phone: c.tel };
+    ivSave(); renderInvoice();
+  };
   if (!INV) ivLoad().then(() => { const n = el.querySelector('[data-d="no"]'); if (n && !IVD.no) { n.value = INV.next; n.placeholder = INV.next; } ivListDraw(); }).catch(() => {});
   el.oninput = (e) => {
     const t = e.target;
@@ -163,12 +173,16 @@ function renderInvoice() {
     try {
       const r = await api("/api/admin/proforma?do=invoice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc: ivDoc(), no: Number(D.no) || 0 }) });
       await ivLoad(true).catch(() => {});
+      if (typeof AC !== "undefined" && AC) AC.invoices.unshift(r.doc);
       IVD = { ...ivBlank(), notes: D.notes }; ivSave(); renderInvoice();
       ivShow(r.doc);
     } catch (e) { if (e.status !== 401) toast("Could not issue the invoice. Try again."); b.disabled = false; b.textContent = "Issue invoice (stamped PDF)"; }
   };
 }
-const ivDoc = () => ({ date: IVD.date, due: IVD.due, cid: IVD.cid, order: IVD.order, client: IVD.client, lines: IVD.lines.filter((l) => l.q > 0 && (l.n || l.id)).map((l) => ({ ...l, n: l.n || l.id })), tva: IVD.tva, ship: IVD.ship, notes: IVD.notes });
+// The client account an invoice goes on: the one picked, or the one with the same phone number.
+const ivClLabel = (id) => { const c = id && typeof AC !== "undefined" && AC && AC.clients.find((x) => x.id === id); return c ? `${c.code} · ${c.n}${c.tel ? " · " + c.tel : ""}` : ""; };
+const ivClOf = () => IVD.cl || (typeof acByPhone === "function" && (acByPhone(IVD.client.phone) || {}).id) || "";
+const ivDoc = () => ({ date: IVD.date, due: IVD.due, cid: IVD.cid || ((typeof AC !== "undefined" && AC && (AC.clients.find((c) => c.id === ivClOf()) || {}).code) || ""), cl: ivClOf(), order: IVD.order, client: IVD.client, lines: IVD.lines.filter((l) => l.q > 0 && (l.n || l.id)).map((l) => ({ ...l, n: l.n || l.id })), tva: IVD.tva, ship: IVD.ship, notes: IVD.notes });
 function ivCheck() {
   if (!IVD.lines.some((l) => l.q > 0 && (l.n || l.id))) { $("ivwarn").textContent = "Add at least one item."; return false; }
   return true;
