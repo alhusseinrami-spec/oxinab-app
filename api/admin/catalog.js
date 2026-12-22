@@ -1,7 +1,10 @@
-import { json, guard, loadCatalog, saveCatalog, cleanCatalog } from "../_lib.js";
+import { json, loadCatalog, saveCatalog, cleanCatalog } from "../_lib.js";
+import { staffGuard } from "../_staff.js";
+
+// The owner and accountants may both edit and publish the catalogue.
 
 export async function GET(req) {
-  const g = guard(req); if (g) return g;
+  const { err } = await staffGuard(req); if (err) return err;
   const { data, version } = await loadCatalog();
   return json({ data, version });
 }
@@ -9,7 +12,7 @@ export async function GET(req) {
 // Publish: the whole catalogue is sent and replaces the live one. `base` must match the live version,
 // so two people editing at once can't silently overwrite each other.
 export async function PUT(req) {
-  const g = guard(req); if (g) return g;
+  const { err } = await staffGuard(req); if (err) return err;
   const text = await req.text();
   if (text.length > 2_000_000) return json({ error: "too_large" }, 413);
   let body;

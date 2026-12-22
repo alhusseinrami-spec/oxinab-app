@@ -1,4 +1,5 @@
-import { json, guard, listAll } from "../_lib.js";
+import { json, listAll } from "../_lib.js";
+import { staffGuard } from "../_staff.js";
 import { open, openBytes } from "../_orders.js";
 
 /* GET /api/admin/compare (rewritten to /api/admin/orders?do=compare, to stay within the 12 functions of the Vercel Hobby plan).
@@ -6,7 +7,7 @@ import { open, openBytes } from "../_orders.js";
    GET            → the latest 300 comparisons, newest first, with every line read and Oxinab's price at the time.
    GET ?file=<id> → the original file the client uploaded, to open or download. */
 export async function compareList(req) {
-  const g = guard(req); if (g) return g;
+  const { err } = await staffGuard(req); if (err) return err;
   const q = new URL(req.url).searchParams, fid = q.get("file");
   if (fid) {
     if (!/^[A-Z0-9]{6}$/.test(fid)) return json({ error: "bad_request" }, 400);

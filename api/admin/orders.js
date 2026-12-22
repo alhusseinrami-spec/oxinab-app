@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { json, guard, isAdmin, driverFromReq, sameOrigin, blobReady } from "../_lib.js";
+import { json, isAdmin, acctFromReq, driverFromReq, sameOrigin, blobReady } from "../_lib.js";
+import { staffGuard, loadStaff, saveStaff, publicStaff } from "../_staff.js";
 import { notifyOrder, loadOrders, applyStatus, setEta, updateTrack, findOrder, getState, setState, STATUSES, CLOSED, ORDER_ID } from "../_orders.js";
 import { loadDrivers, saveDrivers, hashPin, normPhone, pinVer, publicDriver } from "../_drivers.js";
 import { kvOn, kvSet } from "../_kv.js";
@@ -8,6 +9,7 @@ import { stockOnStatus } from "../_sales.js";
 
 /* One route for the command center and the driver app (the free plan allows 12 routes).
    Command center (admin cookie): orders, statuses, delivery times, drivers and who delivers what.
+   Accountants (accountant cookie) see the same, but may not change statuses or the driver and accountant accounts.
    Driver app (driver cookie): the driver's own deliveries, starting and finishing them, and their location while delivering. */
 
 async function driverGuard(req) {
@@ -26,17 +28,18 @@ const myJobs = (as, id) => Object.entries(as || {}).filter(([, j]) => j.d === id
   .sort((a, b) => (a.at < b.at ? -1 : 1));
 
 // The driver app adds ?as=driver, so a phone signed in to both uses its driver account there.
-const asDriver = (req) => !isAdmin(req) || new URL(req.url).searchParams.get("as") === "driver";
+const asDriver = (req) => (!isAdmin(req) && !acctFromReq(req)) || new URL(req.url).searchParams.get("as") === "driver";
 export async function GET(req) {
   if (new URL(req.url).searchParams.get("do") === "compare") return compareList(req);
   if (asDriver(req)) {
     const { d, err } = await driverGuard(req); if (err) return err;
     return json({ me: { id: d.id, n: d.n }, jobs: myJobs(await getState("assign"), d.id), live: kvOn() });
   }
-  const g = guard(req); if (g) return g;
-  const [orders, drivers, as] = await Promise.all([loadOrders(), loadDrivers(), getState("assign")]);
+  const { who, err } = await staffGuard(req); if (err) return err;
+  const owner = who.role === "owner";
+  const [orders, drivers, as, staff] = await Promise.all([loadOrders(), loadDrivers(), getState("assign"), owner ? loadStaff() : null]);
   orders.forEach((o) => { if (as && as[o.id]) o.drv = as[o.id].d; });
-  return json({ orders, statuses: STATUSES, drivers: drivers.map(publicDriver), live: kvOn() });
+  return json({ orders, statuses: STATUSES, drivers: drivers.map(publicDriver), live: kvOn(), ...(owner ? { staff: staff.map(publicStaff) } : {}) });
 }
 
 export async function POST(req) {
@@ -52,11 +55,30 @@ export async function POST(req) {
     console.log("driver.status", d.id, b.id, b.status);
     return json({ ok: true });
   }
-  const g = guard(req); if (g) return g;
+  const { who, err } = await staffGuard(req); if (err) return err;
   try { b = await req.json(); } catch {}
+  const owner = who.role === "owner", no = () => json({ error: "not_allowed" }, 403);
+
+  // Accountant accounts (owner only): { staff: [{ id?, n, tel, pin?, on }] }. Same rules as drivers.
+  if (Array.isArray(b.staff)) {
+    if (!owner) return no();
+    const old = await loadStaff(), out = [];
+    for (const x of b.staff.slice(0, 20)) {
+      const n = String(x.n || "").trim().slice(0, 40), tel = String(x.tel || "").trim().slice(0, 30);
+      if (!n || normPhone(tel).length < 6) return json({ error: "bad_staff", detail: n || tel }, 400);
+      const prev = old.find((o) => o.id === x.id), pin = x.pin ? String(x.pin) : "";
+      if (pin && !/^\d{4,8}$/.test(pin)) return json({ error: "bad_pin", detail: n }, 400);
+      if (!prev && !pin) return json({ error: "pin_needed", detail: n }, 400);
+      if (out.some((o) => normPhone(o.tel) === normPhone(tel))) return json({ error: "same_phone", detail: n }, 400);
+      out.push({ id: prev ? prev.id : randomBytes(5).toString("hex"), n, tel, on: x.on ? 1 : 0, ...(pin ? hashPin(pin) : { salt: prev.salt, hash: prev.hash }) });
+    }
+    await saveStaff(out);
+    return json({ ok: true, staff: out.map(publicStaff) });
+  }
 
   // Drivers list: { drivers: [{ id?, n, tel, pin?, on }] }. A PIN is only sent when it is new or changed.
   if (Array.isArray(b.drivers)) {
+    if (!owner) return no();
     const old = await loadDrivers(), out = [];
     for (const x of b.drivers.slice(0, 50)) {
       const n = String(x.n || "").trim().slice(0, 40), tel = String(x.tel || "").trim().slice(0, 30);
@@ -85,7 +107,7 @@ export async function POST(req) {
       const o = await findOrder(id);
       if (!o) return json({ error: "order_not_found" }, 404);
       const cur = as[id] || {};
-      as[id] = { d: drv.id, n: o.name, tel: o.phone, addr: o.addr, note: o.note, items: o.items.map((i) => ({ n: i.n, q: i.q })), total: o.total, at: o.at, st: cur.st || b.status || "new", stAt: cur.stAt || Date.now() };
+      as[id] = { d: drv.id, n: o.name, tel: o.phone, addr: o.addr, note: o.note, items: o.items.map((i) => ({ n: i.n, q: i.q })), total: o.total, at: o.at, st: cur.st || (STATUSES.includes(b.status) ? b.status : "new"), stAt: cur.stAt || Date.now() };
     } else delete as[id];
     // Forget finished deliveries after a week.
     for (const [k, j] of Object.entries(as)) if (CLOSED.includes(j.st) && Date.now() - (j.stAt || 0) > 7 * DAY) delete as[k];
@@ -98,6 +120,7 @@ export async function POST(req) {
      The client's tracking page is updated at the same time. */
   const hasStatus = b.status !== undefined, hasEta = b.eta !== undefined;
   if (!hasStatus && !hasEta) return json({ error: "bad_request" }, 400);
+  if (hasStatus && !owner) return no();
   if (hasStatus && !STATUSES.includes(b.status)) return json({ error: "bad_request" }, 400);
   let eta = "";
   if (hasEta && b.eta) { const t = Date.parse(b.eta); if (!isFinite(t)) return json({ error: "bad_eta" }, 400); eta = new Date(t).toISOString(); }

@@ -1,12 +1,13 @@
 import { put } from "@vercel/blob";
-import { json, guard } from "../_lib.js";
+import { json } from "../_lib.js";
+import { staffGuard } from "../_staff.js";
 import { updateTrack, ORDER_ID } from "../_orders.js";
 
 const TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 // Product photo upload. The admin page shrinks photos before sending, so they stay small.
 export async function POST(req) {
-  const g = guard(req); if (g) return g;
+  const { err } = await staffGuard(req); if (err) return err;
   const type = (req.headers.get("content-type") || "").split(";")[0].trim();
   // A proforma PDF for the client's tracking page: ?order=<number>&no=<proforma number>
   if (type === "application/pdf") {
