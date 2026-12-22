@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const toast = (m) => { const o = document.createElement("div"); o.className = "toast"; o.textContent = m; document.body.appendChild(o); setTimeout(() => o.remove(), 3500); };
-const SN = { new: "New", confirmed: "Confirmed", preparing: "Preparing", out: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled" };
+const SN = { new: "New", confirmed: "Confirmed", preparing: "Preparing", out: "Out for delivery", delivered: "Delivered", paid: "Paid", cancelled: "Cancelled" };
 const intl = (p) => { let d = String(p || "").replace(/[^\d+]/g, "").replace(/^\+/, "").replace(/^00/, ""); if (!d.startsWith("961")) d = "961" + d.replace(/^0/, ""); return d; };
 let ME = null, JOBS = [], LIVE = false, busy = false;
 
@@ -24,8 +24,8 @@ async function load() {
   } catch (e) { if (e.status === 401) showLogin(); else $("upd").textContent = "No connection. Retrying…"; }
 }
 function draw() {
-  const act = JOBS.filter((j) => !["delivered", "cancelled"].includes(j.st)).sort((a, b) => (b.st === "out") - (a.st === "out"));
-  const done = JOBS.filter((j) => ["delivered", "cancelled"].includes(j.st));
+  const act = JOBS.filter((j) => !["delivered", "paid", "cancelled"].includes(j.st)).sort((a, b) => (b.st === "out") - (a.st === "out"));
+  const done = JOBS.filter((j) => ["delivered", "paid", "cancelled"].includes(j.st));
   $("jobs").innerHTML = (act.length ? act.map(card).join("") : `<div class="empty"><span aria-hidden="true">🛵</span>No deliveries for you right now. New ones appear here by themselves.</div>`)
     + (done.length ? `<h2 style="font-size:16px;margin:18px 0 0" class="mu">Finished today</h2>` + done.map((j) => `<div class="card done-l"><h3>#${esc(j.id)} · ${esc(j.n || "Client")} <span class="pill ${j.st}">${SN[j.st]}</span></h3></div>`).join("") : "");
 }

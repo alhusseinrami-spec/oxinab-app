@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { json, guard, isAdmin, driverFromReq, sameOrigin, blobReady } from "../_lib.js";
-import { notifyOrder, loadOrders, applyStatus, setEta, updateTrack, findOrder, getState, setState, STATUSES, ORDER_ID } from "../_orders.js";
+import { notifyOrder, loadOrders, applyStatus, setEta, updateTrack, findOrder, getState, setState, STATUSES, CLOSED, ORDER_ID } from "../_orders.js";
 import { loadDrivers, saveDrivers, hashPin, normPhone, pinVer, publicDriver } from "../_drivers.js";
 import { kvOn, kvSet } from "../_kv.js";
 import { compareList } from "./_compare_list.js";
@@ -21,7 +21,7 @@ async function driverGuard(req) {
 }
 const DAY = 864e5;
 // A driver sees deliveries that are still to do, and the ones finished in the last day.
-const myJobs = (as, id) => Object.entries(as || {}).filter(([, j]) => j.d === id && (!["delivered", "cancelled"].includes(j.st) || Date.now() - (j.stAt || 0) < DAY))
+const myJobs = (as, id) => Object.entries(as || {}).filter(([, j]) => j.d === id && (!CLOSED.includes(j.st) || Date.now() - (j.stAt || 0) < DAY))
   .map(([oid, j]) => ({ id: oid, st: j.st, n: j.n, tel: j.tel, addr: j.addr, note: j.note, items: j.items, total: j.total, at: j.at }))
   .sort((a, b) => (a.at < b.at ? -1 : 1));
 
@@ -47,7 +47,7 @@ export async function POST(req) {
     try { b = await req.json(); } catch {}
     const as = (await getState("assign")) || {}, j = as[b.id];
     if (!j || j.d !== d.id || !["out", "delivered"].includes(b.status)) return json({ error: "bad_request" }, 400);
-    if (["delivered", "cancelled"].includes(j.st)) return json({ error: "closed" }, 409);
+    if (CLOSED.includes(j.st)) return json({ error: "closed" }, 409);
     await applyStatus(b.id, b.status);
     console.log("driver.status", d.id, b.id, b.status);
     return json({ ok: true });
@@ -88,7 +88,7 @@ export async function POST(req) {
       as[id] = { d: drv.id, n: o.name, tel: o.phone, addr: o.addr, note: o.note, items: o.items.map((i) => ({ n: i.n, q: i.q })), total: o.total, at: o.at, st: cur.st || b.status || "new", stAt: cur.stAt || Date.now() };
     } else delete as[id];
     // Forget finished deliveries after a week.
-    for (const [k, j] of Object.entries(as)) if (["delivered", "cancelled"].includes(j.st) && Date.now() - (j.stAt || 0) > 7 * DAY) delete as[k];
+    for (const [k, j] of Object.entries(as)) if (CLOSED.includes(j.st) && Date.now() - (j.stAt || 0) > 7 * DAY) delete as[k];
     await setState("assign", as);
     await updateTrack(id, (t) => { if (drv) t.driver = { id: drv.id, n: drv.n.split(" ")[0], tel: drv.tel }; else delete t.driver; }).catch(() => null);
     return json({ ok: true });

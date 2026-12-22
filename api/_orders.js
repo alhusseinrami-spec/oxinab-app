@@ -7,8 +7,10 @@ import { listAll } from "./_lib.js";
 import { kvOn, kvGet, kvSet, kv } from "./_kv.js";
 import { sendPush } from "./_push.js";
 
-// "new" is shown to clients as "Received". "out" is "Out for delivery".
-export const STATUSES = ["new", "confirmed", "preparing", "out", "delivered", "cancelled"];
+// "new" is shown to clients as "Received". "out" is "Out for delivery". "paid" comes after "delivered":
+// the client has paid, and their tracking page shows every delivery step done.
+export const STATUSES = ["new", "confirmed", "preparing", "out", "delivered", "paid", "cancelled"];
+export const CLOSED = ["delivered", "paid", "cancelled"];
 export const STEPS = ["new", "confirmed", "preparing", "out", "delivered"];
 export const ORDER_ID = /^[A-Z0-9]{6}$/;
 const key = () => createHash("sha256").update("oxinab-orders:" + (process.env.ORDERS_KEY || process.env.BLOB_READ_WRITE_TOKEN || "")).digest();
@@ -140,8 +142,9 @@ export async function applyStatus(id, status) {
     d.status = status;
     if (status !== "cancelled") {
       // Moving back a step clears the later steps; moving forward fills any skipped step with the same time.
-      const k = STEPS.indexOf(status);
+      const k = status === "paid" ? STEPS.length - 1 : STEPS.indexOf(status);
       STEPS.forEach((s, i) => { if (i > k) delete d.steps[s]; else if (!d.steps[s]) d.steps[s] = now; });
+      if (status === "paid") d.steps.paid = now; else delete d.steps.paid;
       delete d.steps.cancelled;
     } else d.steps.cancelled = now;
   }).catch((e) => { console.error("track.update_failed", id, e && e.message); return null; });

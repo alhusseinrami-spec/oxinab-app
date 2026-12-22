@@ -161,7 +161,7 @@ a.slide:hover .scta i{transform:translateX(3px)}[dir=rtl] a.slide:hover .scta i{
 .tc-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
 .tc-h h3{margin:0;font:700 18px/1.2 Outfit,Manrope,sans-serif}.tc-h .mu{font-size:13px}
 .pill{display:inline-block;border-radius:99px;padding:4px 11px;font-size:12.5px;font-weight:700;background:var(--soft);color:var(--prd)}
-.pill.delivered{background:#e3f6eb;color:#147a3d}.pill.cancelled{background:#fdecea;color:#b3261e}.pill.out{background:#f1e6fa;color:#6a1b9a}
+.pill.delivered,.pill.paid{background:#e3f6eb;color:#147a3d}.pill.cancelled{background:#fdecea;color:#b3261e}.pill.out{background:#f1e6fa;color:#6a1b9a}
 .tl{list-style:none;margin:18px 0 6px;padding:0;display:grid;grid-template-columns:repeat(5,1fr);position:relative}
 .tl li{position:relative;text-align:center;font-size:12px;line-height:1.3;color:var(--mu);padding:0 2px}
 .tl li:before{content:"";position:absolute;top:13px;height:4px;inset-inline-start:-50%;width:100%;background:var(--bd);border-radius:2px;z-index:0}

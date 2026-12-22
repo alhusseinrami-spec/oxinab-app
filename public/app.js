@@ -29,7 +29,7 @@ Object.assign(TR,{"Out of stock":"غير متوفر","left":"متبقٍ فقط",
 "You will get Oxinab offers on this phone.":"ستصلك عروض أوكسيناب على هذا الهاتف.","Notifications are blocked. Allow them in your phone settings for this site.":"الإشعارات محظورة. اسمح بها من إعدادات الهاتف لهذا الموقع.","Could not turn on offers. Please try again.":"تعذّر تفعيل العروض. حاول مرة أخرى.","Offers turned off on this phone.":"تم إيقاف العروض على هذا الهاتف."});
 Object.assign(TR,{"My orders":"طلباتي","Received":"تم الاستلام","Confirmed":"تم التأكيد","Preparing":"قيد التحضير","Out for delivery":"خرج للتوصيل","Delivered":"تم التوصيل","Cancelled":"ملغى",
 "Expected delivery":"موعد التوصيل المتوقع","Ask about this order":"استفسر عن هذا الطلب","Download proforma":"تحميل عرض السعر","Items and total":"المنتجات والمجموع","Total":"المجموع",
-"Live":"مباشر","This order was cancelled. Message us on WhatsApp if this is a mistake.":"تم إلغاء هذا الطلب. راسلنا على واتساب إذا كان ذلك خطأ.",
+"Live":"مباشر","Paid":"مدفوع","This order was cancelled. Message us on WhatsApp if this is a mistake.":"تم إلغاء هذا الطلب. راسلنا على واتساب إذا كان ذلك خطأ.",
 "No orders on this phone yet. Orders you send from the app appear here, and you can follow them live.":"لا توجد طلبات على هذا الهاتف بعد. الطلبات التي ترسلها من التطبيق تظهر هنا ويمكنك متابعتها مباشرة.",
 "Find an order":"ابحث عن طلب","Sent from another phone? Enter the order number and the phone number you gave.":"أرسلته من هاتف آخر؟ أدخل رقم الطلب ورقم الهاتف الذي أعطيته.",
 "Order number":"رقم الطلب","Find":"بحث","Order not found. Check the order number and phone number.":"لم يتم العثور على الطلب. تحقّق من رقم الطلب ورقم الهاتف.",
@@ -309,12 +309,12 @@ ntfState();
    The phone remembers the orders it sent (number + tracking address). The screen re-checks every few seconds
    while it is open, so a status change in the command center shows up almost at once. */
 const OXO='oxo',STEPS=['new','confirmed','preparing','out','delivered'];
-const SNAME={new:'Received',confirmed:'Confirmed',preparing:'Preparing',out:'Out for delivery',delivered:'Delivered',cancelled:'Cancelled'};
+const SNAME={new:'Received',confirmed:'Confirmed',preparing:'Preparing',out:'Out for delivery',delivered:'Delivered',paid:'Paid',cancelled:'Cancelled'};
 const SICON={new:'✓',confirmed:'✓',preparing:'📦',out:'🚚',delivered:'🏠'};
 const mine=()=>{try{const a=JSON.parse(localStorage.getItem(OXO)||'[]');return Array.isArray(a)?a.filter(o=>o&&o.id):[]}catch(e){return []}};
 const mineSet=a=>{try{localStorage.setItem(OXO,JSON.stringify(a.slice(0,30)))}catch(e){}};
 function remember(id,u,d){if(!u)return;const a=mine().filter(x=>x.id!==id);a.unshift({id,u,at:Date.now(),d:d||null,seen:d?d.status:'new'});a.sort((x,y)=>y.at-x.at);mineSet(a)}
-const active=o=>!o.d||!['delivered','cancelled'].includes(o.d.status);
+const active=o=>!o.d||!['delivered','paid','cancelled'].includes(o.d.status);
 const fdt=iso=>{try{return new Date(iso).toLocaleString(LANG==='ar'?'ar-LB':'en-GB',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}catch(e){return iso}};
 const ftm=iso=>{try{const d=new Date(iso),td=new Date().toDateString()===d.toDateString();return d.toLocaleString(LANG==='ar'?'ar-LB':'en-GB',td?{hour:'numeric',minute:'2-digit'}:{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}catch(e){return ''}};
 let trkT=null,trkLast=0;
@@ -330,7 +330,7 @@ async function trkPoll(only){
 }
 function trkDot(){const a=mine();$('mdot').hidden=!a.some(o=>o.d&&o.d.status!==o.seen)}
 function step(d){
- const k=STEPS.indexOf(d.status);
+ const k=d.status==='paid'?STEPS.length-1:STEPS.indexOf(d.status);
  return '<ol class="tl" aria-label="'+t('My orders')+'">'+STEPS.map((s,i)=>{const c=d.status==='cancelled'?(d.steps[s]?'done':''):i<k?'done':i===k?(s==='delivered'?'done':'cur'):'';
   return `<li class="${c}"${c==='cur'?' aria-current="step"':''}><span class="dt" aria-hidden="true">${c?SICON[s]:''}</span><b>${t(SNAME[s])}</b>${d.steps[s]?`<small dir="ltr">${ftm(d.steps[s])}</small>`:''}</li>`}).join('')+'</ol>';
 }
@@ -340,7 +340,7 @@ function tcard(o){
  return `<article class="tc" data-id="${esc(d.id)}"><div class="tc-h"><div><h3>${LANG==='ar'?'طلب رقم ':'Order #'}<span dir="ltr">${esc(d.id)}</span></h3><span class="mu" dir="ltr">${fdt(d.at)}</span></div><span class="pill ${d.status}">${t(SNAME[d.status]||d.status)}</span></div>`
  +(d.status==='cancelled'?`<div class="tc-x">${t('This order was cancelled. Message us on WhatsApp if this is a mistake.')}</div>`:'')
  +step(d)
- +(d.eta&&!['delivered','cancelled'].includes(d.status)?`<div class="tc-eta"><span aria-hidden="true" style="font-size:22px">🚚</span><div><span class="mu sm">${t('Expected delivery')}</span><b>${fdt(d.eta)}</b></div></div>`:'')
+ +(d.eta&&!['delivered','paid','cancelled'].includes(d.status)?`<div class="tc-eta"><span aria-hidden="true" style="font-size:22px">🚚</span><div><span class="mu sm">${t('Expected delivery')}</span><b>${fdt(d.eta)}</b></div></div>`:'')
  +(d.status==='out'&&d.driver?`<div class="tc-drv"><div class="tc-dh"><span class="tc-av" aria-hidden="true">🛵</span><div><b>${esc(d.driver.n)}</b> <span class="mu sm">${t('is on the way')}</span>${d.loc?`<small class="mu" data-ago="${d.loc.t}"></small>`:''}</div>${d.driver.tel?`<a class="tc-call" href="tel:+${esc(intlTel(d.driver.tel))}" aria-label="${t('Call driver')}">📞</a>`:''}</div>${d.loc?`<div class="tmap-slot" data-map="${esc(d.id)}"></div>`:`<p class="mu sm" style="margin:8px 0 0">${t("Waiting for the driver's location…")}</p>`}</div>`:'')
 +`<details><summary>${t('Items and total')} (${d.items.reduce((a,i)=>a+i.q,0)})</summary><ul>${d.items.map(i=>{const p=byId[i.id];return `<li class="ln"><span>${esc(p?nm(p):i.n)}</span><span dir="ltr">× ${i.q}${i.fq?' + '+i.fq+' '+t('free'):''}${SHOW_PRICES&&i.p?' · '+money(i.p*i.q):''}</span></li>`}).join('')}</ul>${SHOW_PRICES&&priced?`<div class="tot"><span>${t('Total')}</span><span dir="ltr">${money(d.total)}</span></div>`:''}</details>`
  +`<div class="tc-a">${d.pf?`<a class="pf" href="${esc(d.pf.url)}" target="_blank" rel="noopener" download>⬇ ${t('Download proforma')} <span dir="ltr">${esc(d.pf.no)}</span></a>`:''}<a class="wa" href="${wa}" target="_blank" rel="noopener">💬 ${t('Ask about this order')}</a></div></article>`;
