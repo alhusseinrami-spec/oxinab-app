@@ -131,7 +131,10 @@ fieldset.pfs{border:1px solid var(--bd);border-radius:12px;padding:10px 12px 12p
     <img src="/logo.jpg" alt="Oxinab">
     <h1 style="font-size:22px">Command Center</h1>
     <p class="mu sm" style="margin:0" id="lmsg">Sign in to manage products, prices, stock and offers.</p>
-    <label class="f">Password<input id="pw" type="password" autocomplete="current-password" required></label>
+    <div class="row" role="radiogroup" aria-label="Who is signing in"><label class="row sm"><input type="radio" name="lwho" value="owner" checked> Owner</label><label class="row sm"><input type="radio" name="lwho" value="acct"> Accountant</label></div>
+    <label class="f" id="lpw">Password<input id="pw" type="password" autocomplete="current-password" required></label>
+    <label class="f" id="ltel" hidden>Phone number<input id="ltelv" inputmode="tel" autocomplete="username" dir="ltr" placeholder="70 123 456"></label>
+    <label class="f" id="lpin" hidden>PIN<input id="lpinv" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8"></label>
     <p class="err" id="lerr" role="alert"></p>
     <button class="btn pri" id="lbtn" type="submit">Sign in</button>
   </form>
@@ -142,6 +145,7 @@ fieldset.pfs{border:1px solid var(--bd);border-radius:12px;padding:10px 12px 12p
   <div class="hb">
     <img src="/logo.jpg" alt="Oxinab"><h1>Command Center</h1>
     <span class="state" id="state">All changes are live</span>
+    <span class="pill none" id="who" hidden></span>
     <span class="sp"></span>
     <a class="btn" href="/" target="_blank" rel="noopener">View catalogue</a>
     <button class="btn" id="discard" hidden>Discard changes</button>

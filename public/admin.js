@@ -20,17 +20,27 @@ function showLogin(msg) {
   $("login").hidden = false; $("app").hidden = !W;
   if (W) { $("app").hidden = true; }
   if (msg) $("lmsg").textContent = msg;
-  setTimeout(() => $("pw").focus(), 50);
+  setTimeout(() => (acctMode() ? $("ltelv") : $("pw")).focus(), 50);
 }
+// Owner signs in with the password; an accountant with their phone number and PIN (made in Settings by the owner).
+const acctMode = () => document.querySelector('input[name="lwho"]:checked').value === "acct";
+document.querySelectorAll('input[name="lwho"]').forEach((r) => (r.onchange = () => {
+  const a = acctMode();
+  $("lpw").hidden = a; $("ltel").hidden = $("lpin").hidden = !a;
+  $("pw").required = !a; $("ltelv").required = $("lpinv").required = a;
+  $("lerr").textContent = ""; (a ? $("ltelv") : $("pw")).focus();
+}));
 $("lf").onsubmit = async (e) => {
   e.preventDefault();
   $("lerr").textContent = ""; $("lbtn").disabled = true;
   try {
-    await api("/api/admin/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: $("pw").value }) });
-    $("pw").value = ""; $("login").hidden = true; await start();
+    const body = acctMode() ? { staff: $("ltelv").value, pin: $("lpinv").value } : { password: $("pw").value };
+    await api("/api/admin/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    $("pw").value = ""; $("lpinv").value = ""; $("login").hidden = true; await start();
   } catch (err) {
     const c = err.message;
     $("lerr").textContent = c === "wrong_password" ? "That password is not right. Check it and try again."
+      : c === "wrong_pin" ? "That phone number and PIN don't match an accountant account. Check them and try again."
       : c === "locked" ? "Too many tries. Wait " + ((err.body && err.body.minutes) || 15) + " minutes, then try again."
       : c === "not_set_up" ? "The admin password has not been set in Vercel yet. Add ADMIN_PASSWORD (10 characters or more) in the project's Environment Variables, then redeploy."
       : "Could not sign in. Check your connection and try again.";
@@ -56,12 +66,21 @@ async function start() {
   LIVE = r.data; VERSION = r.version;
   if (!W) W = clone(LIVE);
   $("app").hidden = false; $("login").hidden = true;
-  warn(); render(); loadOrders(); if (typeof salesLoad === "function") salesLoad();
+  roleView();
+  warn(); render(); loadOrders(); if (!isAcct() && typeof salesLoad === "function") salesLoad();
+}
+/* Accountants use the command center like the owner, except: no order status changes, no driver or accountant
+   accounts, no notifications and no sales team. The server refuses those too; this only hides them. */
+const isAcct = () => ME.role === "acct";
+function roleView() {
+  ["sales", "push"].forEach((t) => (document.querySelector(`nav.tabs button[data-t="${t}"]`).hidden = isAcct()));
+  if (isAcct() && ["sales", "push"].includes(TAB)) document.querySelector('nav.tabs button[data-t="products"]').click();
+  $("who").hidden = !isAcct(); $("who").textContent = isAcct() ? "Accountant: " + ME.name : "";
 }
 function warn() {
   const w = [];
   if (!ME.storage) w.push("Storage is not connected to this project yet, so changes cannot be published.");
-  if (!ME.push) w.push("Push notifications are not set up yet. Open the Notifications tab to turn them on.");
+  if (!ME.push && !isAcct()) w.push("Push notifications are not set up yet. Open the Notifications tab to turn them on.");
   $("warn").innerHTML = w.map((x) => `<div class="notice bad">${esc(x)}</div>`).join("");
 }
 const snap = (o) => JSON.stringify(o);
@@ -483,6 +502,7 @@ function renderSettings() {
 <label class="f">Low-stock warning at<input id="slow" type="number" min="0" step="1" value="${s.low || 0}"></label>
 <p class="mu sm" style="margin:0">When stock is at or below this number the catalogue shows "Only N left". 0 turns the warning off.</p></div><div id="pfcfg" style="margin-top:14px"></div>`;
   if (typeof pfSettings === "function") pfSettings();
+  if (!isAcct()) staffPanel();
   $("sprice").onchange = (e) => { s.price = e.target.checked ? 1 : 0; state(); };
   $("swa").oninput = (e) => { s.wa = e.target.value.replace(/\D/g, "").replace(/^00/, ""); state(); };
   $("slow").oninput = (e) => { s.low = Math.max(0, Math.floor(+e.target.value) || 0); state(); };
@@ -565,7 +585,7 @@ function renderOrders() {
       return `<article class="ord ${o.status}"><div><h3>Order #${esc(o.id)} <span class="st-${o.status} sm">● ${ST[o.status]}</span></h3>
 <ul>${o.items.map((i) => `<li>${i.q} × ${esc(i.n)}${i.fq ? ` <b>+ ${i.fq} free</b>` : ""} <span class="mu sm">${esc(i.id)}${i.p ? " · " + usd(i.p) : ""}${i.dc ? ` (${i.dc}% off ${usd(i.rp)})` : ""}${i.o ? ` · chose ${i.o === "f" ? "free goods" : "discount"}` : ""}</span></li>`).join("")}</ul></div>
 <div style="text-align:end"><b style="font-size:17px">${o.total != null ? usd(o.total) : '<span class="mu sm">No total (prices missing)</span>'}</b><br>
-<select data-o="${esc(o.id)}" aria-label="Status of order ${esc(o.id)}" style="margin-top:6px">${Object.keys(ST).map((s) => `<option value="${s}" ${s === o.status ? "selected" : ""}>${ST[s]}</option>`).join("")}</select><br><label class="eta">Driver<select data-drv="${esc(o.id)}" aria-label="Driver for order ${esc(o.id)}"><option value="">Not assigned</option>${DRV.filter((d) => d.on || d.id === o.drv).map((d) => `<option value="${esc(d.id)}" ${d.id === o.drv ? "selected" : ""}>${esc(d.n)}</option>`).join("")}</select></label><label class="eta">Delivery expected<input type="datetime-local" data-eta="${esc(o.id)}" value="${localDT(o.eta)}" aria-label="Expected delivery of order ${esc(o.id)}"></label><button class="btn" data-pf="${esc(o.id)}" style="margin-top:6px">📄 Proforma</button> <button class="btn" data-inv="${esc(o.id)}" style="margin-top:6px">🧾 Invoice</button></div>
+<select data-o="${esc(o.id)}" aria-label="Status of order ${esc(o.id)}" style="margin-top:6px"${isAcct() ? ' disabled title="Only the owner can change the status"' : ""}>${Object.keys(ST).map((s) => `<option value="${s}" ${s === o.status ? "selected" : ""}>${ST[s]}</option>`).join("")}</select><br><label class="eta">Driver<select data-drv="${esc(o.id)}" aria-label="Driver for order ${esc(o.id)}"><option value="">Not assigned</option>${DRV.filter((d) => d.on || d.id === o.drv).map((d) => `<option value="${esc(d.id)}" ${d.id === o.drv ? "selected" : ""}>${esc(d.n)}</option>`).join("")}</select></label><label class="eta">Delivery expected<input type="datetime-local" data-eta="${esc(o.id)}" value="${localDT(o.eta)}" aria-label="Expected delivery of order ${esc(o.id)}"></label><button class="btn" data-pf="${esc(o.id)}" style="margin-top:6px">📄 Proforma</button> <button class="btn" data-inv="${esc(o.id)}" style="margin-top:6px">🧾 Invoice</button></div>
 <div class="meta"><span>🕒 ${when(o.at)}</span><span>👤 ${esc(o.name || "No name given")}</span>${o.phone ? `<span>📞 <a href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener">${esc(o.phone)}</a></span>` : ""}${o.addr ? `<span>📍 ${esc(o.addr)}</span>` : ""}${o.rep ? `<span>👔 Sales rep: ${esc(o.rep.n)}</span>` : `<span>${o.lang === "ar" ? "Arabic" : "English"}</span>`}${o.note ? (/#([A-Z0-9]{6})$/.test(o.note) ? `<span>🧾 <a href="#" data-cmpgo="${esc(o.note.slice(-6))}">${esc(o.note)}</a></span>` : `<span>📝 ${esc(o.note)}</span>`) : ""}</div></article>`;
     }).join("") : `<div class="panel"><p class="mu" style="margin:0">${ORD.length ? "No orders match these filters." : "No orders yet. They appear here when customers send an order from the catalogue."}</p></div>`;
   }
@@ -577,6 +597,7 @@ setInterval(() => { if (ME.signedIn && !document.hidden) loadOrders(); }, 300000
    Each driver signs in to the driver app (/driver) with their phone number and a PIN set here. */
 function drvPanel() {
   const el = $("drvbox"); if (!el) return;
+  if (isAcct()) { el.innerHTML = ""; return; }
   const rows = DRV.map((d, i) => `<tr><td><input data-k="n" data-i="${i}" value="${esc(d.n)}" maxlength="40" aria-label="Name"></td><td><input data-k="tel" data-i="${i}" value="${esc(d.tel)}" maxlength="30" dir="ltr" aria-label="Phone"></td><td><input data-k="pin" data-i="${i}" placeholder="unchanged" inputmode="numeric" maxlength="8" aria-label="New PIN"></td><td><label class="row sm"><input type="checkbox" data-k="on" data-i="${i}" ${d.on ? "checked" : ""}> Can sign in</label></td></tr>`).join("");
   el.innerHTML = `<div class="panel" style="max-width:none"><div class="row"><h2 style="font-size:18px">Drivers</h2><span class="sp"></span><a class="btn" href="https://oxinab-driver.vercel.app" target="_blank" rel="noopener">Open the driver app ↗</a></div>
 <p class="mu sm" style="margin:0 0 8px">Drivers open <b>oxinab-driver.vercel.app</b> on their phone and sign in with their phone number and PIN. Give each order a driver with the Driver box on the order. ${KVLIVE ? "While a driver is delivering, the client sees them on a live map." : "<b>The live map needs the Redis database connected in Vercel.</b>"}</p>
@@ -603,6 +624,47 @@ function drvPanel() {
       if (err.status === 401) return;
       const m = { bad_driver: "Each driver needs a name and a full phone number.", bad_pin: "A PIN is 4 to 8 digits.", pin_needed: "A new driver needs a PIN.", same_phone: "Two drivers have the same phone number." }[err.message];
       $("drvmsg").textContent = (m || "Could not save. Try again.") + (err.body && err.body.detail ? ` (${err.body.detail})` : "");
+    }
+  };
+}
+
+/* ---------- Accountant accounts (in the Settings tab, owner only) ----------
+   An accountant signs in to the command center with their phone number and a PIN set here.
+   They can do everything except change order statuses, make accounts, send notifications or open the sales team. */
+let STAFF = null;
+async function staffPanel() {
+  if ($("staffbox")) $("staffbox").remove();
+  const box = document.createElement("div"); box.id = "staffbox"; box.style.marginTop = "14px";
+  $("t-settings").appendChild(box);
+  if (!STAFF) { box.innerHTML = '<p class="mu">Loading accountant accounts…</p>'; try { STAFF = (await api("/api/admin/orders")).staff || []; } catch (e) { box.innerHTML = e.status === 401 ? "" : '<div class="notice bad">Could not load the accountant accounts.</div>'; return; } }
+  if (!box.isConnected) return;
+  const edit = STAFF.map((a) => ({ id: a.id, n: a.n, tel: a.tel, on: a.on, pin: "" }));
+  const first = !STAFF.length; // the first time, the row for the accountant is filled in already: only the PIN is left
+  box.innerHTML = `<div class="panel" style="max-width:none"><h2 style="font-size:18px">Accountant accounts</h2>
+<p class="mu sm" style="margin:0">An accountant opens the command center, picks <b>Accountant</b> and signs in with this phone number and PIN. They see the same tabs as you and can make invoices and proformas, but can't change order statuses, make accounts, send notifications or see the sales team.</p>
+<div class="tw"><table><thead><tr><th>Name</th><th>Phone</th><th>PIN (4–8 digits)</th><th></th></tr></thead><tbody>${edit.map((a, i) => `<tr${a.on ? "" : ' class="off"'}><td><input data-k="n" data-i="${i}" value="${esc(a.n)}" maxlength="40" aria-label="Name"></td><td><input data-k="tel" data-i="${i}" value="${esc(a.tel)}" maxlength="30" dir="ltr" aria-label="Phone"></td><td><input data-k="pin" data-i="${i}" placeholder="unchanged" inputmode="numeric" maxlength="8" aria-label="New PIN"></td><td><label class="row sm"><input type="checkbox" data-k="on" data-i="${i}" ${a.on ? "checked" : ""}> Can sign in</label></td></tr>`).join("")}
+<tr><td><input data-new="n" placeholder="New accountant name" maxlength="40" value="${first ? "Accountant" : ""}"></td><td><input data-new="tel" placeholder="Phone" maxlength="30" dir="ltr" value="${first ? "70078684" : ""}"></td><td><input data-new="pin" placeholder="PIN" inputmode="numeric" maxlength="8"></td><td></td></tr></tbody></table></div>
+<div class="row"><button class="btn pri" id="stsave"${first ? "" : " disabled"}>Save accountants</button><span class="mu sm" id="stmsg">${first ? "Type a PIN for her, then save." : ""}</span></div></div>`;
+  box.oninput = box.onchange = (e) => {
+    const t = e.target, k = t.dataset.k;
+    if (k) edit[+t.dataset.i][k] = t.type === "checkbox" ? t.checked : t.value.trim();
+    $("stsave").disabled = false; $("stmsg").textContent = "Not saved yet";
+  };
+  $("stsave").onclick = async () => {
+    const nw = {}; box.querySelectorAll("[data-new]").forEach((i) => (nw[i.dataset.new] = i.value.trim()));
+    const list = edit.map((a) => ({ ...a, pin: a.pin || undefined }));
+    if (nw.pin || (!first && (nw.n || nw.tel))) {
+      if (!nw.n || !nw.tel || !/^\d{4,8}$/.test(nw.pin)) { $("stmsg").textContent = "A new accountant needs a name, a phone number and a PIN of 4 to 8 digits."; return; }
+      list.push({ n: nw.n, tel: nw.tel, pin: nw.pin, on: true });
+    } else if (first) { $("stmsg").textContent = "Type a PIN of 4 to 8 digits for her first."; return; }
+    if (list.some((a) => a.pin && !/^\d{4,8}$/.test(a.pin))) { $("stmsg").textContent = "A PIN is 4 to 8 digits."; return; }
+    $("stsave").disabled = true;
+    try { STAFF = (await api("/api/admin/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ staff: list }) })).staff; box.remove(); staffPanel(); toast("Accountant accounts saved."); }
+    catch (err) {
+      $("stsave").disabled = false;
+      if (err.status === 401) return;
+      const m = { bad_staff: "Each accountant needs a name and a full phone number.", bad_pin: "A PIN is 4 to 8 digits.", pin_needed: "A new accountant needs a PIN.", same_phone: "Two accountants have the same phone number." }[err.message];
+      $("stmsg").textContent = (m || "Could not save. Try again.") + (err.body && err.body.detail ? ` (${err.body.detail})` : "");
     }
   };
 }

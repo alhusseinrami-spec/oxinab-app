@@ -1,31 +1,33 @@
-import { json, guard } from "../_lib.js";
+import { json } from "../_lib.js";
+import { staffGuard } from "../_staff.js";
 import { cleanDoc, loadCfg, saveCfg, loadProformas, issueProforma } from "../_proforma.js";
 import { salesGET, salesPOST } from "../_sales.js";
 import { cleanInvoice, loadInvoices, nextInvoiceNo, issueInvoice } from "../_invoice.js";
 
 /* Proformas (quotes) sent to clients; the details are in _proforma.js.
    This route also serves the sales app (/api/sales is sent here with ?do=sales), since the free plan allows 12 routes.
-   Invoices (the Invoice tab) use it too, with ?do=invoice. */
+   Invoices (the Invoice tab) use it too, with ?do=invoice.
+   Accountants may make proformas and invoices; the sales team part stays owner only (see _sales.js). */
 const isSales = (req) => new URL(req.url).searchParams.get("do") === "sales";
 const isInvoice = (req) => new URL(req.url).searchParams.get("do") === "invoice";
 
 export async function GET(req) {
   if (isSales(req)) return salesGET(req);
-  const g = guard(req); if (g) return g;
+  const { err } = await staffGuard(req); if (err) return err;
   if (isInvoice(req)) { const [next, docs] = await Promise.all([nextInvoiceNo(), loadInvoices()]); return json({ next, docs }); }
   const [cfg, docs] = await Promise.all([loadCfg(), loadProformas()]);
   return json({ cfg, docs });
 }
 // Save the company details: { cfg }
 export async function PUT(req) {
-  const g = guard(req); if (g) return g;
+  const { err } = await staffGuard(req); if (err) return err;
   let b = {}; try { b = await req.json(); } catch {}
   return json({ ok: true, cfg: await saveCfg(b.cfg) });
 }
 // Issue a proforma: { doc } → it gets the next number and is kept for re-downloading.
 export async function POST(req) {
   if (isSales(req)) return salesPOST(req);
-  const g = guard(req); if (g) return g;
+  const { err } = await staffGuard(req); if (err) return err;
   let b = {}; try { b = await req.json(); } catch {}
   if (isInvoice(req)) {
     let inv;

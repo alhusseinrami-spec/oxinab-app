@@ -95,14 +95,36 @@ export function repFromReq(req) {
   return Number(exp) > Date.now() ? { id, pv } : null;
 }
 
+/* ---------- Accountant sign-in (command center) ----------
+   The owner makes accountant accounts in the command center (Settings tab): phone number and PIN, like drivers.
+   An accountant uses the command center like the owner, except order statuses, accounts, notifications and the sales team.
+   The cookie names the account and a fingerprint of its PIN; _staff.js checks it against the saved accounts. */
+const ACOOKIE = "oxac", ACCT_HOURS = 12;
+export function acctCookie(id, pv) {
+  const exp = String(Date.now() + ACCT_HOURS * 3600e3), v = `${id}.${pv}.${exp}`;
+  return `${ACOOKIE}=${v}.${sign("acct:" + v)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${ACCT_HOURS * 3600}`;
+}
+export const clearAcctCookie = () => `${ACOOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
+export function acctFromReq(req) {
+  if (!passwordConfigured()) return null;
+  const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)oxac=([^;]+)/);
+  if (!m) return null;
+  const [id, pv, exp, sig] = m[1].split(".");
+  if (!id || !pv || !exp || !sig) return null;
+  const want = sign(`acct:${id}.${pv}.${exp}`);
+  if (want.length !== sig.length || !timingSafeEqual(Buffer.from(want), Buffer.from(sig))) return null;
+  return Number(exp) > Date.now() ? { id, pv } : null;
+}
+
 /* Admin writes must come from this site (blocks cross-site form posts). */
 export function sameOrigin(req) {
   const o = req.headers.get("origin");
   if (!o) return true;
   try { return new URL(o).host === new URL(req.url).host; } catch { return false; }
 }
+// Owner only. An accountant gets "not_allowed" (403), so the command center does not sign them out.
 export function guard(req) {
-  if (!isAdmin(req)) return json({ error: "signed_out" }, 401);
+  if (!isAdmin(req)) return acctFromReq(req) ? json({ error: "not_allowed" }, 403) : json({ error: "signed_out" }, 401);
   if (req.method !== "GET" && !sameOrigin(req)) return json({ error: "bad_origin" }, 403);
   if (!blobReady()) return json({ error: "storage_not_connected" }, 503);
   return null;
