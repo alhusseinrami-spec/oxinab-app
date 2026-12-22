@@ -58,3 +58,14 @@
 /* Invoice tab */
 .ivrows td,.ivrows th{padding:5px 6px}.ivrows input{padding:6px 8px}
 .ivmiss{background:#fff4e5}
+/* Clients tab: statement of account and sales return PDFs (same look as the invoice) */
+.ivp .ivr h1.ach{font-size:30px;max-width:420px;line-height:1.05}
+.acp .ivt td{font-size:12.5px}.acp .ivt td:nth-child(3){text-align:left}
+.acp .acsum{display:flex;justify-content:flex-end;margin-top:14px}.acp .acsum table{border-collapse:collapse;width:340px}
+.acp .acsum td{padding:3px 6px;font-size:13.5px;border:0}.acp .acsum td:last-child{width:120px;border:1.5px solid #222}
+.acp .acsum tr.tt td{font-weight:700;font-size:14.5px;background:#d9dcf0}.acp .acsum tr.tt td:first-child{background:none;border-top:3px double #222}
+.acp table.acage{width:734px;border-collapse:collapse;margin-top:18px;table-layout:fixed;border:1.5px solid #222}
+.acp .acage th{background:#3b4b85;color:#fff;font-size:12.5px;padding:2px 3px;text-align:center;border:0;text-transform:none;letter-spacing:0}
+.acp .acage td{border:0;border-left:1px solid #222;padding:3px;font-size:13px}.acp .acage td:first-child{border-left:0}
+.acp .acnote{margin-top:14px;font-size:11.5px;font-weight:700}
+.acp .acvoid{margin-top:14px;color:#e8392e;font:700 22px Calibri,Carlito,Arial,sans-serif;letter-spacing:.1em;border:3px solid #e8392e;display:inline-block;padding:2px 12px;transform:rotate(-4deg)}

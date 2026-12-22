@@ -142,11 +142,11 @@ document.querySelector("nav.tabs").onclick = (e) => {
   const b = e.target.closest("button[data-t]"); if (!b) return;
   TAB = b.dataset.t;
   document.querySelectorAll("nav.tabs button").forEach((x) => x.setAttribute("aria-selected", x === b ? "true" : "false"));
-  ["products", "orders", "invoice", "banners", "deals", "competitors", "cats", "sales", "push", "settings"].forEach((t) => ($("t-" + t).hidden = t !== TAB));
+  ["products", "orders", "invoice", "clients", "banners", "deals", "competitors", "cats", "sales", "push", "settings"].forEach((t) => ($("t-" + t).hidden = t !== TAB));
   render();
   if (TAB === "orders") loadOrders();
 };
-function render() { state(); ({ products: renderProducts, orders: renderOrders, invoice: () => renderInvoice(), banners: renderBanners, deals: renderDeals, competitors: () => cmpRender(), cats: renderCats, sales: () => salesRender(), push: renderPush, settings: renderSettings })[TAB](); }
+function render() { state(); ({ products: renderProducts, orders: renderOrders, invoice: () => renderInvoice(), clients: () => renderClients(), banners: renderBanners, deals: renderDeals, competitors: () => cmpRender(), cats: renderCats, sales: () => salesRender(), push: renderPush, settings: renderSettings })[TAB](); }
 
 /* ---------- Products ---------- */
 const live = (id) => LIVE.items.find((i) => i.id === id);
