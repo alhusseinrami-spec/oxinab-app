@@ -121,7 +121,7 @@ function renderInvoice() {
 <label class="f">Delivery $<input type="number" min="0" step="0.01" data-d="ship" value="${D.ship || ""}" placeholder="0"></label></div></fieldset>
 <div class="pfsum" id="ivsum"></div></div>
 <label class="f" style="margin-top:12px">Other comments (one per line)<textarea data-d="notes" rows="3" maxlength="800">${esc(D.notes)}</textarea></label>
-<div class="row" style="margin-top:10px"><button class="btn" id="ivprev">Preview</button><span class="sp"></span><button class="btn pri" id="ivgo">Issue invoice (stamped PDF)</button></div></div>
+<div class="row" style="margin-top:10px"><button class="btn" id="ivprev">Preview</button><span class="sp"></span><label class="row sm"><input type="checkbox" id="ivstock" ${D.nostock ? "" : "checked"}> Take these units out of stock</label><button class="btn pri" id="ivgo">Issue invoice (stamped PDF)</button></div></div>
 <div id="ivlist" style="margin-top:14px"></div>`;
   ivRows(); ivListDraw();
   if (typeof AC !== "undefined" && !AC) acLoad().then(() => { if (TAB === "invoice") renderInvoice(); }).catch(() => {});
@@ -171,7 +171,8 @@ function renderInvoice() {
     if (!ivCheck()) return;
     const b = $("ivgo"); b.disabled = true; b.textContent = "Issuing…";
     try {
-      const r = await api("/api/admin/proforma?do=invoice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc: ivDoc(), no: Number(D.no) || 0 }) });
+      const r = await api("/api/admin/proforma?do=invoice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc: ivDoc(), no: Number(D.no) || 0, stock: $("ivstock").checked }) });
+      if ((r.moved || []).length && typeof skAfter === "function") skAfter(`Invoice ${r.doc.no} issued; ${r.moved.reduce((s, x) => s - x[1], 0)} units out of stock.`).catch(() => {});
       await ivLoad(true).catch(() => {});
       if (typeof AC !== "undefined" && AC) AC.invoices.unshift(r.doc);
       IVD = { ...ivBlank(), notes: D.notes }; ivSave(); renderInvoice();
