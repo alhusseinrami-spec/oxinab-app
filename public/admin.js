@@ -497,6 +497,8 @@ function renderSettings() {
   const el = $("t-settings"), s = W.set;
   el.innerHTML = `<div class="panel"><h2 style="font-size:18px">Settings</h2>
 <label class="row"><span class="sw"><input id="sprice" type="checkbox" ${s.price ? "checked" : ""}><i></i></span> Show prices in the catalogue (products with price 0 show "Ask for a quote")</label>
+<label class="row"><span class="sw"><input id="soffers" type="checkbox" ${s.offers ? "checked" : ""}><i></i></span> Show offers and discounts in the catalogue (client discounts, free goods, flash deals and bundles)</label>
+<p class="mu sm" style="margin:0">Off: customers see and pay only the public price. Your discounts, free goods and deals stay saved here and come back when you turn this on. The sales app is not affected.</p>
 <label class="f">WhatsApp number for orders<input id="swa" inputmode="tel" value="${esc(s.wa)}" placeholder="96176878113"></label>
 <p class="mu sm" style="margin:0">Country code and number, digits only. Orders from the basket are sent to this number.</p>
 <label class="f">Low-stock warning at<input id="slow" type="number" min="0" step="1" value="${s.low || 0}"></label>
@@ -504,6 +506,7 @@ function renderSettings() {
   if (typeof pfSettings === "function") pfSettings();
   if (!isAcct()) staffPanel();
   $("sprice").onchange = (e) => { s.price = e.target.checked ? 1 : 0; state(); };
+  $("soffers").onchange = (e) => { s.offers = e.target.checked ? 1 : 0; state(); };
   $("swa").oninput = (e) => { s.wa = e.target.value.replace(/\D/g, "").replace(/^00/, ""); state(); };
   $("slow").oninput = (e) => { s.low = Math.max(0, Math.floor(+e.target.value) || 0); state(); };
 }

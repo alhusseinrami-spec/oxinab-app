@@ -3,7 +3,7 @@
 // Body: the file itself. Headers: x-file (file name, URL-encoded), x-lang, x-who (URL-encoded JSON: name, phone).
 import { put } from "@vercel/blob";
 import { randomBytes } from "node:crypto";
-import { json, blobReady, sameOrigin, loadCatalogFast as loadCatalog } from "./_lib.js";
+import { json, blobReady, sameOrigin, loadCatalogFast as loadCatalog, publicPrices } from "./_lib.js";
 import { seal, sealBytes } from "./_orders.js";
 import { kindOf, MIME, aiOn, aiRead, readXlsx, readCsv, sheetText, sheetLines, fuzzyMatch, compare, stats } from "./_compare.js";
 
@@ -46,7 +46,7 @@ export async function compareUpload(req) {
   };
 
   // 2. Read it.
-  const { data } = await loadCatalog();
+  const data = publicPrices((await loadCatalog()).data); // compared at public prices while offers are off
   const items = data.items.filter((i) => !i.off);
   let read = null;
   try {

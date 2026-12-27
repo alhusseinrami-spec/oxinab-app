@@ -246,6 +246,14 @@ const okImg = (s) => s === "" || /^\/img\/[\w.-]+$/.test(s) || /^https:\/\/[a-z0
 // Client price: the public (original) price less the client's discount. Free goods: "buy ob, get of free".
 export const netPrice = (i) => { const p = Number(i && i.p) || 0, dc = Number(i && i.dc) || 0; return Math.round(p * (1 - dc / 100) * 100) / 100; };
 export const freeQty = (i, q) => (i && i.ob > 0 && i.of > 0 ? Math.floor(q / i.ob) * i.of : 0);
+/* Offers switch (Settings tab). While it is off, customers see and pay only the public price: the client discount,
+   the free goods and the flash deals and bundles are kept in the command center but left out of the shop, its orders
+   and the pro-forma comparison. Off unless the owner turns it on. */
+export const offersOn = (data) => !!(data && data.set && data.set.offers);
+export function publicPrices(data) {
+  if (!data || offersOn(data)) return data;
+  return { ...data, items: (data.items || []).map(({ dc, ob, of, xo, ...i }) => i), deals: [] };
+}
 
 export function cleanCatalog(input) {
   if (!input || typeof input !== "object" || !Array.isArray(input.cats) || !Array.isArray(input.items)) throw new Error("shape");
@@ -322,6 +330,7 @@ export function cleanCatalog(input) {
     ...(Number(input.pv) > 0 ? { pv: Math.min(Math.floor(Number(input.pv)), PATCH.v) } : {}),
     set: {
       price: st.price ? 1 : 0,
+      offers: st.offers ? 1 : 0,
       low: Math.max(0, Math.min(999, Math.floor(Number(st.low)) || 0)),
       wa: wa.length >= 8 && wa.length <= 15 ? wa : "96176878113",
       upd: new Date().toISOString(),
