@@ -1,5 +1,5 @@
 // A customer tapped "Send order on WhatsApp": keep a copy of the order for the command center.
-import { json, blobReady, loadCatalogFast as loadCatalog, sameOrigin, dealLive, netPrice, freeQty } from "./_lib.js";
+import { json, blobReady, loadCatalogFast as loadCatalog, sameOrigin, dealLive, netPrice, freeQty, publicPrices } from "./_lib.js";
 import { list, put } from "@vercel/blob";
 import { compareUpload } from "./_compare_upload.js";
 import { kvOn, kvGet } from "./_kv.js";
@@ -23,7 +23,8 @@ export async function POST(req) {
   if (b && typeof b.diag === "string") { console.warn("client.diag", b.diag.slice(0, 300), "|", str(b.ua, 160), "| app:", !!b.sa); return json({ ok: true }); }
   const id = String(b.id || "");
   if (!ORDER_ID.test(id)) { console.warn("order.bad_id"); return json({ error: "bad_id" }, 400); }
-  const { data } = await loadCatalog();
+  // Priced from the same catalogue the customer sees: public prices only while offers are off.
+  const data = publicPrices((await loadCatalog()).data);
   const byId = new Map(data.items.map((i) => [i.id, i]));
   const deals = new Map((data.deals || []).map((d) => [d.id, d]));
   const items = (Array.isArray(b.items) ? b.items : []).slice(0, 100).map((x) => {

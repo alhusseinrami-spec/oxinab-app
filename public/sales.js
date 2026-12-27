@@ -53,7 +53,7 @@ async function load() {
     show(VIEW);
   } catch (e) { if (e.status !== 401) { $("login").hidden = true; $("v-today").hidden = false; $("v-today").innerHTML = `<div class="empty"><span>📶</span>No connection. Pull down or try again in a moment.<br><button class="big lite" onclick="load()">Try again</button></div>`; } }
 }
-async function loadCat() { try { CAT = await api("/api/catalog"); } catch (e) { CAT = null; } }
+async function loadCat() { try { CAT = await api("/api/catalog?for=sales"); } catch (e) { CAT = null; } }
 const catItem = (id) => CAT && CAT.items.find((i) => i.id === id);
 const netP = (it) => Math.round((it.p || 0) * (1 - (it.dc || 0) / 100) * 100) / 100;
 const client = (id) => DOC.cl.find((c) => c.id === id);
