@@ -15,6 +15,7 @@ import { randomBytes } from "node:crypto";
 import { put } from "@vercel/blob";
 import { json, listAll, loadCatalog, saveCatalog } from "./_lib.js";
 import { getState, setState, seal, open } from "./_orders.js";
+import PATCH from "./_catpatch.js";
 
 const str = (v, max) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, max) : "");
 const num = (v, lo, hi, d = 0) => { const n = Number(typeof v === "string" ? v.trim().replace(",", ".") : v); return isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 1e4) / 1e4)) : d; };
@@ -24,6 +25,14 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const today = () => new Date().toISOString().slice(0, 10);
 const day = (v) => (DATE.test(v || "") ? v : today());
 export const REASONS = { damaged: "Damaged", expired: "Expired", lost: "Lost or stolen", sample: "Free sample", count: "Stock count", use: "Own use", other: "Other" };
+
+/* Costs: the saved costs, with the private cost per unit from _catpatch.js for a product that has none saved yet.
+   A cost typed in the Stock tab or set by a purchase always wins; the next save keeps the filled-in ones. */
+async function loadCosts() {
+  const costs = (await getState("cost")) || {};
+  for (const x of PATCH.items) if (x.cost > 0 && !costs[x.id]) costs[x.id] = { avg: r2(x.cost), last: r2(x.cost), at: "" };
+  return costs;
+}
 
 /* ---------- The movement log ---------- */
 const monthKey = (date) => "smv-" + date.slice(0, 7);
@@ -56,7 +65,7 @@ export async function changeStock(lines, meta) {
   if (!lines.length) return [];
   const c = await loadCatalog();
   if (c.version === "seed") return []; // never publish the built-in list over a real one
-  const [costs, batches] = await Promise.all([getState("cost").then((x) => x || {}), getState("batch").then((x) => x || {})]);
+  const [costs, batches] = await Promise.all([loadCosts(), getState("batch").then((x) => x || {})]);
   const byId = new Map(c.data.items.map((i) => [i.id, i])), moved = [], moves = [], at = new Date().toISOString(), date = day(meta.date);
   let catChanged = false;
   for (const l of lines) {
@@ -100,7 +109,7 @@ export async function changeStock(lines, meta) {
 // The Products tab published new stock numbers: write the differences in the log (no stock change, it already happened).
 export async function logStockEdits(oldItems, newItems, by) {
   const old = new Map(oldItems.map((i) => [i.id, i])), at = new Date().toISOString(), date = today(), moves = [];
-  const costs = (await getState("cost")) || {};
+  const costs = await loadCosts();
   for (const i of newItems) {
     const o = old.get(i.id), a = o && o.s != null ? o.s : null, b = i.s != null ? i.s : null;
     if (a === b || (b === null)) continue;
@@ -134,7 +143,7 @@ export async function stockGET(req) {
   const u = new URL(req.url).searchParams;
   const to = DATE.test(u.get("to") || "") ? u.get("to") : today();
   const from = DATE.test(u.get("from") || "") ? u.get("from") : new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
-  const [moves, costs, batches, purchases] = await Promise.all([loadMoves(from, to), getState("cost"), getState("batch"), loadPurchases()]);
+  const [moves, costs, batches, purchases] = await Promise.all([loadMoves(from, to), loadCosts(), getState("batch"), loadPurchases()]);
   const y = new Date().getUTCFullYear();
   const last = purchases.map((p) => p.no.match(/^PU-(\d{4})-(\d+)$/)).filter((m) => m && +m[1] === y).reduce((a, m) => Math.max(a, +m[2]), 0);
   return json({ from, to, moves, costs: costs || {}, batches: batches || {}, purchases, nextPurchase: `PU-${y}-${String(last + 1).padStart(4, "0")}`, reasons: REASONS });
@@ -185,7 +194,7 @@ export async function stockPOST(b, who) {
       return json({ ok: true, moved, ref });
     }
     case "cost": {
-      const costs = (await getState("cost")) || {}, id = str(b.id, 24), avg = num(b.avg, 0, 1e7);
+      const costs = await loadCosts(), id = str(b.id, 24), avg = num(b.avg, 0, 1e7);
       if (!id) return bad("bad_request");
       costs[id] = { ...(costs[id] || {}), avg: r2(avg), last: (costs[id] && costs[id].last) || r2(avg), at: new Date().toISOString() };
       await setState("cost", costs);

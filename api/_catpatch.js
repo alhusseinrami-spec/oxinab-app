@@ -6,12 +6,13 @@
 // Products listed with "add" are created if the catalogue doesn't have them (with its name, description and subcategory), with the placeholder stock below.
 // The stock of existing products is never touched.
 // Raise v to apply a new list once more.
+// cost is the private purchase cost per unit: it goes to the Stock tab's average cost (never into the public catalogue) for a product that has no cost there yet.
 // Categories listed in cats are added at the end of the category list if the catalogue has none by that name.
 // A category can have subcategories (sub); a product added with add.sub goes in the subcategory of that name.
 // discount gives every product of the category cat the client discount dc (%) once (when pv goes past discount.v).
 // remove deletes the listed products from the catalogue once (when pv goes past remove.v), and takes them out of deals.
 const PATCH = {
-v: 18,
+v: 19,
   discount: { v: 16, cat: "Tynor", dc: 20 },
 cats: [
   {"n": "Tynor", "a": "تاينور", "c": "#00599c", "e": "🦵", "sub": [
@@ -401,6 +402,8 @@ items: [
   {"id": "AC-DOA-25", "p": 3.15, "add": {"n": "ACON Multi-drug 7 panel rapid test (AMP/BAR/BZO/COC/MOP/THC/TRA)", "a": "فحص سريع ACON ‏متعدد المخدرات 7 لوحات (AMP/BAR/BZO/COC/MOP/THC/TRA)", "cat": "Laboratory & rapid tests", "sub": "Drugs of abuse", "d": "Urine. Price per test, 25 tests per box (ref. L031-64075-201).", "ad": "بول. السعر لكل فحص، 25 فحصاً في العلبة (المرجع L031-64075-201)."}, "src": "ACON quote $2.25/test + 40%"},
   {"id": "AC-DOA-26", "p": 4.9, "add": {"n": "ACON Multi-drug 12 panel rapid test (AMP/BAR/BZO/COC/MET/MOP/MTD/PCP/TCA/THC/MDMA/OPI)", "a": "فحص سريع ACON ‏متعدد المخدرات 12 لوحة", "cat": "Laboratory & rapid tests", "sub": "Drugs of abuse", "d": "Urine: AMP, BAR, BZO, COC, MET, MOP, MTD, PCP, TCA, THC, MDMA, OPI. Price per test, 25 tests per box (ref. L031-64125-201).", "ad": "بول: AMP, BAR, BZO, COC, MET, MOP, MTD, PCP, TCA, THC, MDMA, OPI. السعر لكل فحص، 25 فحصاً في العلبة (المرجع L031-64125-201)."}, "src": "ACON quote $3.5/test + 40%"},
   {"id": "AC-WOM-04", "p": 2.45, "add": {"n": "ACON Strep B Ag rapid test", "a": "فحص سريع ACON ‏Strep B Ag", "cat": "Laboratory & rapid tests", "sub": "Women's health", "d": "Professional rapid test cassette (ACON / Flowflex). Swab. Price per test.", "ad": "فحص سريع احترافي (ACON / Flowflex). مسحة. السعر لكل فحص."}, "src": "ACON quote $1.75/test + 40%"},
+  // JWF 4-in-1 respiratory combo (Rami, Dec 30 2026): sold per test, 25 tests per kit. Selling $3.85 a test, cost $3 a test.
+  {"id": "JWF-COMBO4-25", "p": 3.85, "cost": 3, "im": "/img/jwf-combo-4in1.jpg", "add": {"n": "JWF COVID-19 / Flu A+B / RSV Ag Combo rapid test", "a": "فحص سريع JWF ‏COVID-19 / Flu A+B / RSV Ag Combo", "cat": "Laboratory & rapid tests", "sub": "Respiratory", "d": "Rapid antigen test for COVID-19, flu A, flu B and RSV in one test. Beijing Jinwofu Bioengineering (JWF). Price per test, 25 tests per kit.", "ad": "فحص مستضد سريع يكشف كوفيد-19 والإنفلونزا A وB والفيروس المخلوي التنفسي RSV في فحص واحد. من Beijing Jinwofu Bioengineering ‏(JWF). السعر لكل فحص، 25 فحصاً في العلبة."}, "src": "Rami, Dec 30 2026 (box photo)"},
 ],
 };
 export default PATCH;
