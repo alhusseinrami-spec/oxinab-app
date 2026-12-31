@@ -25,7 +25,7 @@ async function pfOpen(fromOrder) {
   const net = (it) => (it ? Math.round((it.p || 0) * (1 - (it.dc || 0) / 100) * 100) / 100 : 0); // the client price
   const D = {
     order: o ? o.id : "",
-    client: { name: o?.name || "", co: "", phone: o?.phone || "", addr: o?.addr || "" },
+    client: { name: o?.name || "", co: "", fin: "", phone: o?.phone || "", addr: o?.addr || "" },
     lines: o ? o.items.flatMap((i) => [{ id: i.id, n: i.n + (i.dc && i.p ? ` (${i.dc}% discount)` : ""), q: i.q, p: i.p || net(cat(i.id)) }, ...(i.fq ? [{ id: i.id, n: `${i.n} (free goods, offer ${i.ob}+${i.of})`, q: i.fq, p: 0 }] : [])]) : [],
     disc: 0, ship: 0, vat: cfg.vat || 0, valid: cfg.valid || 7, note: "",
   };
@@ -33,8 +33,10 @@ async function pfOpen(fromOrder) {
   m.innerHTML = `<div class="box pfbox" role="dialog" aria-label="New proforma">
 <div class="row"><h2 style="font-size:19px">New proforma${o ? ` <span class="mu sm">from order #${esc(o.id)}</span>` : ""}</h2><span class="sp"></span><button class="btn" data-x>Close</button></div>
 <fieldset class="pfs"><legend>Client</legend><div class="g2">
+<label class="f" style="grid-column:1/-1">Saved client (optional)<input id="pfcl" list="pfcll" placeholder="Type a name, Customer ID or phone to fill the details"></label><datalist id="pfcll"></datalist>
 <label class="f">Name<input data-c="name" value="${esc(D.client.name)}" maxlength="80"></label>
 <label class="f">Company (optional)<input data-c="co" maxlength="80"></label>
+<label class="f">Financial number (الرقم المالي, optional)<input data-c="fin" maxlength="40" dir="ltr"></label>
 <label class="f">Phone<input data-c="phone" value="${esc(D.client.phone)}" maxlength="30" dir="ltr" inputmode="tel"></label>
 <label class="f">Address<input data-c="addr" value="${esc(D.client.addr)}" maxlength="200"></label></div></fieldset>
 <fieldset class="pfs"><legend>Items</legend><div class="tw"><table class="pft"><thead><tr><th>Ref</th><th>Description</th><th>Qty</th><th>Unit price $</th><th style="text-align:end">Amount</th><th></th></tr></thead><tbody id="pfl"></tbody></table></div>
@@ -63,6 +65,25 @@ async function pfOpen(fromOrder) {
     $("pfl").querySelectorAll("tr[data-k]").forEach((r) => { const l = D.lines[+r.dataset.k]; r.querySelector("[data-amt]").textContent = money2(l.q * l.p); });
   };
   lines();
+  // Saved client accounts (Clients tab): picking one fills the client details, the financial number included.
+  const setC = (k, v) => { D.client[k] = v || ""; const i = box.querySelector(`[data-c="${k}"]`); if (i) i.value = D.client[k]; };
+  const useClient = (c, all) => {
+    if (!c) return;
+    if (all) { setC("name", c.n); setC("co", c.co && c.co !== c.n ? c.co : ""); setC("phone", c.tel); setC("addr", [c.addr, c.area].filter(Boolean).join(", ")); }
+    if (c.fin && (all || !D.client.fin)) setC("fin", c.fin);
+  };
+  const acReady = typeof acLoad === "function" ? acLoad().catch(() => null) : Promise.resolve(null);
+  acReady.then((ac) => {
+    if (!ac || !document.body.contains(m)) return;
+    const on = ac.clients.filter((c) => c.on);
+    $("pfcll").innerHTML = on.map((c) => `<option value="${esc(c.code)} · ${esc(c.n)}${c.co && c.co !== c.n ? " · " + esc(c.co) : ""}${c.tel ? " · " + esc(c.tel) : ""}">`).join("");
+    if (o && typeof acByPhone === "function") useClient(acByPhone(o.phone), false); // from an order: the account with the same phone
+  });
+  $("pfcl").addEventListener("change", (e) => {
+    const code = e.target.value.split(" · ")[0].trim().toUpperCase();
+    const c = typeof AC !== "undefined" && AC ? AC.clients.find((x) => String(x.code).toUpperCase() === code) : null;
+    if (c) { useClient(c, true); toast(`Filled from ${c.code}${c.fin ? "" : ". This client has no financial number yet"}.`); }
+  });
   box.addEventListener("input", (e) => {
     const t = e.target;
     if (t.dataset.c) D.client[t.dataset.c] = t.value;
@@ -106,7 +127,7 @@ function pfPages(d) {
   const head = (first) => first ? `<header class="ph"><div><img src="/logo.jpg" alt=""><p class="co">${esc(c.co)}</p><p>${esc(c.sub)}</p></div>
 <div class="pt"><h1>PROFORMA<br>INVOICE</h1><table><tr><td>No.</td><td><b>${esc(d.no)}</b></td></tr><tr><td>Date</td><td>${dfmt(at)}</td></tr><tr><td>Valid until</td><td>${dfmt(until)}</td></tr>${d.order ? `<tr><td>Order</td><td>#${esc(d.order)}</td></tr>` : ""}</table></div></header>
 <div class="pp"><div><h4>From</h4><b>${esc(c.co)}</b>${c.addr ? `<p>${nl(c.addr)}</p>` : ""}${c.tel ? `<p dir="ltr">${esc(c.tel)}</p>` : ""}${c.email ? `<p>${esc(c.email)}</p>` : ""}${c.web ? `<p>${esc(c.web)}</p>` : ""}${c.vatno ? `<p>VAT no. ${esc(c.vatno)}</p>` : ""}</div>
-<div><h4>Bill to</h4><b>${esc(d.client.name || "Client")}</b>${d.client.co ? `<p>${esc(d.client.co)}</p>` : ""}${d.client.phone ? `<p dir="ltr">${esc(d.client.phone)}</p>` : ""}${d.client.addr ? `<p>${esc(d.client.addr)}</p>` : ""}</div></div>`
+<div><h4>Bill to</h4><b>${esc(d.client.name || "Client")}</b>${d.client.co ? `<p>${esc(d.client.co)}</p>` : ""}${d.client.fin ? `<p>Financial No. <span dir="ltr">${esc(d.client.fin)}</span></p>` : ""}${d.client.phone ? `<p dir="ltr">${esc(d.client.phone)}</p>` : ""}${d.client.addr ? `<p>${esc(d.client.addr)}</p>` : ""}</div></div>`
     : `<header class="ph sm"><img src="/logo.jpg" alt=""><p><b>${esc(d.no)}</b> · continued</p></header>`;
   // With selling prices (proformas from the sales app): selling price, discount, then the client's net price.
   const sp = d.lines.some((l) => l.lp > 0);

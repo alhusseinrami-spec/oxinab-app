@@ -113,7 +113,7 @@ ${unl ? `<div class="notice">${unl} ${unl === 1 ? "invoice is" : "invoices are"}
   el.querySelector(".sum").onclick = (e) => { const b = e.target.closest("[data-acf]"); if (b) { CV.f = b.dataset.acf; $("acf").value = CV.f; rows(); } };
   $("acref").onclick = async () => { $("acref").disabled = true; try { await Promise.all([acLoad(true), loadOrders()]); toast("Client accounts are up to date."); } catch (e) {} renderClients(); };
   $("acnew").onclick = () => acEdit(null);
-  $("acxl").onclick = () => xlsxDownload(`Oxinab-clients-${ivToday()}.xlsx`, [{ name: "Clients", rows: AC.clients.map((c) => { const s = S.get(c.id); return { "Customer ID": c.code, Name: c.n, Company: c.co, Type: AC_KIND[c.k] || c.k, Phone: c.tel, Email: c.em, Area: c.area, Address: c.addr, "Terms (days)": c.terms, "Credit limit $": c.lim, "Bought (net) $": s.bought, "Last purchase": s.last, "Balance $": s.bal, "Not due $": s.ag.cur, "1-30 days $": s.ag.d30, "31-60 days $": s.ag.d60, "61-90 days $": s.ag.d90, "Over 90 days $": s.ag.old, Active: c.on ? "Yes" : "No" }; }) }]);
+  $("acxl").onclick = () => xlsxDownload(`Oxinab-clients-${ivToday()}.xlsx`, [{ name: "Clients", rows: AC.clients.map((c) => { const s = S.get(c.id); return { "Customer ID": c.code, Name: c.n, Company: c.co, "Financial No.": c.fin || "", Type: AC_KIND[c.k] || c.k, Phone: c.tel, Email: c.em, Area: c.area, Address: c.addr, "Terms (days)": c.terms, "Credit limit $": c.lim, "Bought (net) $": s.bought, "Last purchase": s.last, "Balance $": s.bal, "Not due $": s.ag.cur, "1-30 days $": s.ag.d30, "31-60 days $": s.ag.d60, "61-90 days $": s.ag.d90, "Over 90 days $": s.ag.old, Active: c.on ? "Yes" : "No" }; }) }]);
   $("acimp").onclick = acImport;
   $("acrows").onclick = (e) => { const b = e.target.closest("[data-acopen]"); if (b) { CV.open = b.dataset.acopen; CV.sub = "statement"; renderClients(); window.scrollTo(0, 0); } };
 }
@@ -139,7 +139,7 @@ function acView(c) {
   const tab = (k, t) => `<button role="tab" data-acs="${k}" aria-selected="${CV.sub === k}">${t}</button>`;
   el.innerHTML = `<div class="bar"><button class="btn" id="acback">← All clients</button><span class="sp"></span><button class="btn" id="acedit">Edit details</button><button class="btn" id="acinv">🧾 New invoice</button><button class="btn" id="acret">↩ Sales return</button><button class="btn pri" id="acpay">+ Payment</button></div>
 <div class="panel" style="max-width:none"><div class="row" style="align-items:flex-start;gap:16px"><div style="flex:1 1 280px"><h2 style="font-size:20px">${esc(c.n)} <span class="pill none">${esc(c.code)}</span>${c.on ? "" : ' <span class="pill out">Switched off</span>'}</h2>
-<p class="mu sm" style="margin:4px 0 0">${[AC_KIND[c.k] || "", c.co && c.co !== c.n ? esc(c.co) : "", esc([c.addr, c.area].filter(Boolean).join(", "))].filter(Boolean).join(" · ")}</p>
+<p class="mu sm" style="margin:4px 0 0">${[AC_KIND[c.k] || "", c.co && c.co !== c.n ? esc(c.co) : "", esc([c.addr, c.area].filter(Boolean).join(", ")), c.fin ? `Financial No. <span dir="ltr">${esc(c.fin)}</span>` : ""].filter(Boolean).join(" · ")}</p>
 <p class="sm" style="margin:4px 0 0">${c.tel ? `📞 <a href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener" dir="ltr">${esc(c.tel)}</a>` : ""}${c.em ? ` · ✉ ${esc(c.em)}` : ""} · Pays within ${c.terms} days${c.lim ? ` · Credit limit ${acM(c.lim)}` : ""}</p>${c.note ? `<p class="mu sm" style="margin:4px 0 0">📝 ${esc(c.note)}</p>` : ""}</div>
 <div class="sum" style="flex:1 1 420px;margin:0"><div class="panel" style="padding:10px 14px;gap:0"><span class="mu sm">Balance</span><b style="font:700 22px Outfit,sans-serif" class="${s.bal > 0.005 ? (s.over > 0.005 ? "st-cancelled" : "st-preparing") : "st-paid"}">${acM(s.bal)}</b>${c.lim && s.bal > c.lim ? '<span class="sm st-cancelled">Over the credit limit</span>' : ""}</div>
 <div class="panel" style="padding:10px 14px;gap:0"><span class="mu sm">Overdue</span><b style="font:700 22px Outfit,sans-serif" class="${s.over > 0.005 ? "st-cancelled" : ""}">${acM(s.over)}</b></div>
@@ -235,12 +235,13 @@ function acModal(title, body) {
   return m;
 }
 function acEdit(c) {
-  const x = c || { code: AC.nextCode, n: "", co: "", k: "pharmacy", tel: "", em: "", addr: "", area: "", terms: 30, lim: 0, ob: 0, obd: ivToday(), note: "", on: 1 };
+  const x = c || { code: AC.nextCode, n: "", co: "", fin: "", k: "pharmacy", tel: "", em: "", addr: "", area: "", terms: 30, lim: 0, ob: 0, obd: ivToday(), note: "", on: 1 };
   const m = acModal(c ? "Edit client" : "New client", `<form id="acform" class="g2">
 <label class="f">Customer ID (code)<input name="code" value="${esc(x.code)}" maxlength="20" required></label>
 <label class="f">Type<select name="k">${AC.kinds.map((k) => `<option value="${k}" ${k === x.k ? "selected" : ""}>${AC_KIND[k] || k}</option>`).join("")}</select></label>
 <label class="f">Name<input name="n" value="${esc(x.n)}" maxlength="80" required></label>
 <label class="f">Company / pharmacy<input name="co" value="${esc(x.co)}" maxlength="80"></label>
+<label class="f">Financial number (الرقم المالي, optional)<input name="fin" value="${esc(x.fin || "")}" maxlength="40" dir="ltr" placeholder="Printed on proformas under Bill to"></label>
 <label class="f">Phone<input name="tel" value="${esc(x.tel)}" maxlength="30" dir="ltr" inputmode="tel"></label>
 <label class="f">Email<input name="em" type="email" value="${esc(x.em)}" maxlength="80"></label>
 <label class="f">Area<input name="area" value="${esc(x.area)}" maxlength="60"></label>

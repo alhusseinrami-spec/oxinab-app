@@ -32,7 +32,7 @@ export function cleanDoc(d = {}) {
   if (!lines.length) throw new Error("no_lines");
   return {
     order: /^[A-Z0-9]{6}$/.test(d.order || "") ? d.order : "",
-    client: { name: str(d.client?.name, 80), co: str(d.client?.co, 80), phone: str(d.client?.phone, 30), addr: str(d.client?.addr, 200) },
+    client: { name: str(d.client?.name, 80), co: str(d.client?.co, 80), fin: str(d.client?.fin, 40), phone: str(d.client?.phone, 30), addr: str(d.client?.addr, 200) },
     lines, disc: num(d.disc, 0, 1e7), ship: num(d.ship, 0, 1e7), vat: num(d.vat, 0, 50), valid: Math.round(num(d.valid, 1, 365, 7)),
     note: str(d.note, 600),
   };
