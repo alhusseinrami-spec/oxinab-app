@@ -2,7 +2,7 @@ import { json } from "../_lib.js";
 import { staffGuard } from "../_staff.js";
 import { cleanDoc, loadCfg, saveCfg, loadProformas, issueProforma } from "../_proforma.js";
 import { salesGET, salesPOST } from "../_sales.js";
-import { clientsGET, clientsPOST } from "../_accounts.js";
+import { clientsGET, clientsPOST, ensureClients } from "../_accounts.js";
 import { stockGET, stockPOST, stockForInvoice } from "../_stock.js";
 import { cleanInvoice, loadInvoices, nextInvoiceNo, issueInvoice } from "../_invoice.js";
 
@@ -50,5 +50,8 @@ export async function POST(req) {
   }
   let doc;
   try { doc = cleanDoc(b.doc); } catch (e) { return json({ error: "invalid", detail: e.message }, 400); }
-  return json({ ok: true, doc: await issueProforma(doc) });
+  const out = await issueProforma(doc);
+  // The client gets an account in the Clients tab (or its missing financial number), if not there yet.
+  try { await ensureClients([{ n: doc.client.name, co: doc.client.co, fin: doc.client.fin, tel: doc.client.phone, addr: doc.client.addr, note: `Added from proforma ${out.no}` }]); } catch (e) { console.error("proforma.client_failed", out.no, e && e.message); }
+  return json({ ok: true, doc: out });
 }

@@ -61,6 +61,36 @@ function cleanPay(p, who) {
   };
 }
 
+/* ---------- Clients from proformas, orders and the sales app ----------
+   The same client is found by phone number, or by name when one of the two has no phone.
+   Two different phone numbers are two different clients, even with the same name. */
+const nameKey = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+function findClient(list, x) {
+  const d = normPhone(x.tel).slice(-8);
+  if (d.length >= 6) { const c = list.find((c) => normPhone(c.tel).slice(-8) === d); if (c) return c; }
+  const names = [x.n, x.co].map(nameKey).filter(Boolean);
+  if (!names.length) return null;
+  return list.find((c) => { const cd = normPhone(c.tel).slice(-8); if (d.length >= 6 && cd.length >= 6) return false; return [c.n, c.co].map(nameKey).some((k) => k && names.includes(k)); }) || null;
+}
+// Add one client account if it is new; a known client only gets the financial number when it had none.
+function mergeClient(list, x) {
+  if (!x || (!str(x.n, 80) && !str(x.co, 80))) return null;
+  const old = findClient(list, x);
+  if (old) {
+    const fin = str(x.fin, 40);
+    if (fin && !old.fin) { old.fin = fin; old.up = new Date().toISOString(); return "updated"; }
+    return null;
+  }
+  try { list.push(cleanClient({ ...x, code: "", k: KINDS.includes(x.k) ? x.k : "other" }, null, list)); return "added"; } catch { return null; }
+}
+// Called when a proforma is made or the sales app orders or invoices, so the client lands in the Clients tab by itself.
+export async function ensureClients(xs) {
+  const list = await loadClients();
+  const done = xs.map((x) => mergeClient(list, x)).filter(Boolean);
+  if (done.length) await saveClients(list);
+  return done;
+}
+
 /* ---------- Sales returns ---------- */
 const RPATH = /^return\/(\d{4})-(\d{4,})\.json$/;
 async function readReturn(b) { const r = await fetch(b.url + "?v=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw new Error("fetch"); return open(await r.text()); }
@@ -118,16 +148,11 @@ export async function clientsPOST(b, who) {
       return json({ ok: true, client: c });
     }
     case "import": {
-      const list = await loadClients(), digits = (p) => normPhone(p).slice(-8);
-      const have = new Set(list.map((c) => digits(c.tel)).filter((d) => d.length >= 6));
-      let added = 0;
-      for (const x of (Array.isArray(b.clients) ? b.clients : []).slice(0, 1000)) {
-        const d = digits(x.tel);
-        if (d.length >= 6 && have.has(d)) continue;
-        try { const c = cleanClient({ ...x, code: "" }, null, list); list.push(c); if (d.length >= 6) have.add(d); added++; } catch {}
-      }
-      if (added) await saveClients(list);
-      return json({ ok: true, added, clients: list });
+      const list = await loadClients();
+      let added = 0, updated = 0;
+      for (const x of (Array.isArray(b.clients) ? b.clients : []).slice(0, 1000)) { const r = mergeClient(list, x); if (r === "added") added++; if (r === "updated") updated++; }
+      if (added || updated) await saveClients(list);
+      return json({ ok: true, added, updated, clients: list });
     }
     case "delclient": {
       const [list, pays, rets] = await Promise.all([loadClients(), loadPays(), loadReturns()]);
