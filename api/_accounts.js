@@ -3,7 +3,7 @@
    its client id (cl), its Customer ID (cid = the client's code), or for older invoices the same phone number.
    Reached at /api/admin/proforma?do=clients (the free plan allows 12 routes). The owner and accountants may use it.
 
-   Clients   state "acl":  [{ id, code, n, co, k, tel, em, addr, area, terms (days to pay), lim (credit limit $),
+   Clients   state "acl":  [{ id, code, n, co, fin (financial number, الرقم المالي), k, tel, em, addr, area, terms (days to pay), lim (credit limit $),
                               ob (opening balance $, owed before the app), obd (its date), note, on, at, up }]
    Payments  state "apay": [{ id, cl, k: "pay" | "chg" | "disc", date, amt, m (method), ref, note, by, at }]
              pay = the client paid us (lowers the balance), chg = a charge added by hand (raises it),
@@ -45,7 +45,7 @@ function cleanClient(c, old, list) {
   let code = str(c.code, 20).toUpperCase() || (old && old.code) || nextCode(list);
   if (list.some((x) => x.id !== (old && old.id) && String(x.code).toUpperCase() === code)) throw new Error("same_code");
   return {
-    id: old ? old.id : nid(), code, n: n || co, co, k: KINDS.includes(c.k) ? c.k : "pharmacy",
+    id: old ? old.id : nid(), code, n: n || co, co, fin: str(c.fin, 40), k: KINDS.includes(c.k) ? c.k : "pharmacy",
     tel: str(c.tel, 30), em: str(c.em, 80), addr: str(c.addr, 200), area: str(c.area, 60),
     terms: Math.round(num(c.terms, 0, 365, 30)), lim: num(c.lim, 0, 1e7), ob: num(c.ob, -1e7, 1e7), obd: day(c.obd, (old && old.obd) || today()),
     note: str(c.note, 600), on: c.on === undefined ? 1 : c.on ? 1 : 0,
