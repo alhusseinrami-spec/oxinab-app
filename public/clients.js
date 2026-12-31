@@ -90,8 +90,8 @@ function renderClients() {
   el.innerHTML = `<div class="sum"><button data-acf="all"><b>${on.length}</b><span>Active clients</span></button><button data-acf="owing"><b>${acM(owed)}</b><span>Owed to us</span></button><button data-acf="overdue" class="x"><b>${acM(over)}</b><span>Overdue</span></button><button data-acf="all"><b>${acM(month)}</b><span>Sales this month (net of returns)</span></button></div>
 <div class="bar"><input type="search" id="acq" placeholder="Search name, code, phone or area" value="${esc(CV.q)}" aria-label="Search clients">
 <select id="acf" aria-label="Show"><option value="all">All active clients</option><option value="owing">Owing money</option><option value="overdue">Overdue</option><option value="limit">Over credit limit</option><option value="off">Switched off</option></select>
-<button class="btn" id="acref">↻ Refresh</button><button class="btn" id="acxl">⬇ Excel</button><span class="sp"></span><button class="btn" id="acimp">Find clients in past orders and invoices</button><button class="btn pri" id="acnew">+ New client</button></div>
-${unl ? `<div class="notice">${unl} ${unl === 1 ? "invoice is" : "invoices are"} not linked to a client account yet. Use "Find clients in past orders and invoices", or give the client the same phone number or Customer ID as on the invoice.</div>` : ""}
+<button class="btn" id="acref">↻ Refresh</button><button class="btn" id="acxl">⬇ Excel</button><span class="sp"></span><button class="btn" id="acimp">Find clients in the sales app, proformas and orders</button><button class="btn pri" id="acnew">+ New client</button></div>
+${unl ? `<div class="notice">${unl} ${unl === 1 ? "invoice is" : "invoices are"} not linked to a client account yet. Use "Find clients in the sales app, proformas and orders", or give the client the same phone number or Customer ID as on the invoice.</div>` : ""}
 <div class="tw"><table><thead><tr><th>Code</th><th>Client</th><th>Phone</th><th>Area</th><th style="text-align:end">Bought</th><th>Last purchase</th><th style="text-align:end">Balance</th><th></th></tr></thead><tbody id="acrows"></tbody></table></div>
 <p class="mu sm">The balance is invoices and charges, less payments, discounts and sales returns. Orders show in each client's history; they count in the balance once you make their invoice.</p>`;
   $("acf").value = CV.f;
@@ -105,7 +105,7 @@ ${unl ? `<div class="notice">${unl} ${unl === 1 ? "invoice is" : "invoices are"}
     $("acrows").innerHTML = it.map((c) => {
       const s = S.get(c.id), cls = s.over > 0.005 || (c.lim > 0 && s.bal > c.lim) ? "st-cancelled" : s.bal > 0.005 ? "st-preparing" : "st-paid";
       return `<tr><td class="ref">${esc(c.code)}</td><td><b>${esc(c.n)}</b>${c.co && c.co !== c.n ? `<br><span class="mu sm">${esc(c.co)}</span>` : ""}</td><td dir="ltr">${esc(c.tel)}</td><td>${esc(c.area)}</td><td style="text-align:end">${acM(s.bought)}</td><td>${s.last ? ivDate(s.last) : "–"}</td><td style="text-align:end" class="${cls}"><b>${acM(s.bal)}</b>${s.over > 0.005 ? `<br><span class="sm">${acM(s.over)} overdue</span>` : ""}</td><td><button class="btn" data-acopen="${esc(c.id)}">Open</button></td></tr>`;
-    }).join("") || `<tr><td colspan="8" class="mu">${AC.clients.length ? "No clients match." : 'No client accounts yet. Add one with "+ New client", or press "Find clients in past orders and invoices".'}</td></tr>`;
+    }).join("") || `<tr><td colspan="8" class="mu">${AC.clients.length ? "No clients match." : 'No client accounts yet. Add one with "+ New client", or press "Find clients in the sales app, proformas and orders".'}</td></tr>`;
   };
   rows();
   $("acq").oninput = (e) => { CV.q = e.target.value; rows(); };
@@ -118,17 +118,40 @@ ${unl ? `<div class="notice">${unl} ${unl === 1 ? "invoice is" : "invoices are"}
   $("acrows").onclick = (e) => { const b = e.target.closest("[data-acopen]"); if (b) { CV.open = b.dataset.acopen; CV.sub = "statement"; renderClients(); window.scrollTo(0, 0); } };
 }
 
-// New client accounts from the names and phones on past orders, invoices and the sales team's clients.
+// New client accounts from the sales app's clients (with a proforma, invoice or order there), proformas,
+// past orders and invoices. The same client is found by phone, or by name when one of the two has no phone (as the server does).
+const acKey = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+function acFind(list, x) {
+  const d = acDig(x.tel);
+  if (d.length >= 6) { const c = list.find((c) => acDig(c.tel) === d); if (c) return c; }
+  const names = [x.n, x.co].map(acKey).filter(Boolean);
+  return names.length ? list.find((c) => !(d.length >= 6 && acDig(c.tel).length >= 6) && [c.n, c.co].map(acKey).some((k) => k && names.includes(k))) || null : null;
+}
 async function acImport() {
   const b = $("acimp"); b.disabled = true;
-  const seen = new Set(AC.clients.map((c) => acDig(c.tel)).filter((d) => d.length >= 6)), out = [];
-  const add = (x) => { const d = acDig(x.tel); if ((!x.n && !x.co) || d.length < 6 || seen.has(d)) return; seen.add(d); out.push(x); };
-  if (typeof SA !== "undefined" && SA && SA.docs) for (const d of Object.values(SA.docs)) for (const c of d.cl || []) if (c.st === "client") add({ n: c.n, co: c.co, k: AC.kinds.includes(c.k) ? c.k : "pharmacy", tel: c.tel, em: c.em, addr: c.addr, area: c.area, note: c.note });
+  if (typeof salesLoad === "function" && (typeof SA === "undefined" || !SA) && !isAcct()) await salesLoad();
+  try { await pfLoad(); } catch (e) {}
+  const pool = AC.clients.map((c) => ({ ...c })), out = [];
+  let fins = 0;
+  const add = (x) => {
+    if (!x.n && !x.co) return;
+    const old = acFind(pool, x);
+    if (old) { if (x.fin && !old.fin) { old.fin = x.fin; out.push(x); fins++; } return; }
+    pool.push(x); out.push(x);
+  };
+  if (typeof SA !== "undefined" && SA && SA.docs) for (const [rid, d] of Object.entries(SA.docs)) {
+    const rep = ((SA.reps || []).find((r) => r.id === rid) || {}).n || "a rep";
+    const used = new Set([...(d.of || []).filter((o) => o.pf || o.ord || o.inv).map((o) => o.cl), ...(d.od || []).map((o) => o.cl)]);
+    for (const c of d.cl || []) if (c.st === "client" || used.has(c.id)) add({ n: c.n, co: c.co, k: AC.kinds.includes(c.k) ? c.k : "other", tel: c.tel, em: c.em, addr: c.addr, area: c.area, note: `Added from the sales app (${rep})` });
+  }
+  for (const p of (PF && PF.docs) || []) add({ n: p.client.name, co: p.client.co, fin: p.client.fin, tel: p.client.phone, addr: p.client.addr, note: `Added from proforma ${p.no}` });
   for (const d of AC.invoices) add({ n: d.client.name, co: d.client.co, tel: d.client.phone, addr: d.client.addr });
   for (const o of ORD || []) if (o.status !== "cancelled") add({ n: o.name, tel: o.phone, addr: o.addr });
-  if (!out.length) { toast("No new clients found: every phone number on past orders and invoices already has an account."); b.disabled = false; return; }
-  if (!confirmTwice(b, `Add ${out.length} client${out.length === 1 ? "" : "s"}? Tap again`)) { b.disabled = false; return; }
-  try { const r = await acPost({ op: "import", clients: out }); AC.clients = r.clients; acIndex(); toast(`${r.added} client account${r.added === 1 ? "" : "s"} added. Check their names and details.`); renderClients(); }
+  const nw = out.length - fins;
+  if (!out.length) { toast("No new clients found: everyone in the sales app, proformas, orders and invoices already has an account."); b.disabled = false; return; }
+  const what = [nw ? `Add ${nw} client${nw === 1 ? "" : "s"}` : "", fins ? `${nw ? "and fill" : "Fill"} ${fins} financial number${fins === 1 ? "" : "s"}` : ""].filter(Boolean).join(" ");
+  if (!confirmTwice(b, `${what}? Tap again`)) { b.disabled = false; return; }
+  try { const r = await acPost({ op: "import", clients: out }); AC.clients = r.clients; acIndex(); toast(`${r.added} client account${r.added === 1 ? "" : "s"} added${r.updated ? `, ${r.updated} financial number${r.updated === 1 ? "" : "s"} filled` : ""}. Check their names and details.`); renderClients(); }
   catch (e) { if (e.status !== 401) toast("Could not add the clients. Try again."); b.disabled = false; }
 }
 

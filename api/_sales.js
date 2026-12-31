@@ -16,6 +16,7 @@ import { hashPin, checkPin, normPhone, pinVer } from "./_drivers.js";
 import { cleanDoc, issueProforma, loadCfg } from "./_proforma.js";
 import { changeStock, stockForInvoice } from "./_stock.js";
 import { invoiceFromOffer, issueInvoice } from "./_invoice.js";
+import { ensureClients } from "./_accounts.js";
 
 export { checkPin };
 export const loadReps = async () => (await getState("reps")) || [];
@@ -53,6 +54,9 @@ export const KINDS = ["pharmacy", "hospital", "clinic", "doctor", "lab", "ngo", 
 export const STAGES = ["new", "contacted", "interested", "offer", "won", "lost"];
 const OFFER_ST = ["open", "sent", "won", "lost"];
 const RESULTS = ["order", "offer", "followup", "nointerest", "other"];
+// A sales app client who got a proforma, an invoice or an order also gets an account in the command center's Clients tab.
+const toAccount = (c, r, why) => ({ n: c.n, co: c.co, k: c.k, tel: c.tel, em: c.em, addr: c.addr, area: c.area, note: `Added from the sales app (${r.n}, ${why})` });
+const syncClient = async (c, r, why) => { if (!c || !c.n) return; try { await ensureClients([toAccount(c, r, why)]); } catch (e) { console.error("sales.client_sync_failed", e && e.message); } };
 
 async function repGuard(req) {
   const me = repFromReq(req);
@@ -259,6 +263,7 @@ export async function salesPOST(req) {
       const pf = await issueProforma(doc, { rep: { id: r.id, n: r.n, tel: r.tel } });
       o.pf = pf.no; o.pfd = pf; o.up = now; if (o.st === "open") o.st = "sent";
       await saveDoc(r.id, D);
+      await syncClient(client(o.cl), r, "proforma " + pf.no);
       return json({ ok: true, proforma: pf, doc: D });
     }
     // The stamped Oxinab invoice from an offer, numbered automatically: { do: "invoice", id }
@@ -276,6 +281,7 @@ export async function salesPOST(req) {
       try { await stockForInvoice(inv, r.n); } catch (e) { console.error("sales.invoice_stock_failed", inv.no, e && e.message); }
       o.inv = inv.no; o.invd = inv; o.up = now;
       await saveDoc(r.id, D);
+      await syncClient(client(o.cl), r, "invoice " + inv.no);
       return json({ ok: true, invoice: inv, doc: D });
     }
     // Place an order for the client from an offer: { do: "order", id, note }
@@ -302,6 +308,7 @@ export async function salesPOST(req) {
       D.od.push({ id, cl: c.id, of: o.id, total: order.total, at: now });
       if (c.st === "lead") { c.st = "client"; c.stg = "won"; }
       await saveDoc(r.id, D);
+      await syncClient(c, r, "order #" + id);
       console.log("sales.order", r.id, id, items.length);
       return json({ ok: true, id, doc: D });
     }
